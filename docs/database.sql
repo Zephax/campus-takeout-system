@@ -1,0 +1,246 @@
+-- ============================================================
+-- P10 校园外卖点餐系统 - 数据库初始化脚本
+-- 适用：MySQL 8.0+
+-- 字符集：utf8mb4
+-- 说明：第一版约 10 张核心表，另含 2 张可选表（AI 对话日志、评价）
+--       金额统一 DECIMAL(10,2)，数量/库存统一 INT，状态使用字符串枚举
+-- ============================================================
+
+CREATE DATABASE IF NOT EXISTS campus_takeout
+  DEFAULT CHARACTER SET utf8mb4
+  COLLATE utf8mb4_general_ci;
+
+USE campus_takeout;
+
+-- ------------------------------------------------------------
+-- 1. 用户表（学生 / 商家 / 管理员统一存放）
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS sys_user (
+  id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  username    VARCHAR(50) NOT NULL COMMENT '登录账号',
+  password    VARCHAR(100) NOT NULL COMMENT 'BCrypt 加密密码',
+  nickname    VARCHAR(50)  DEFAULT NULL COMMENT '昵称',
+  phone       VARCHAR(20)  DEFAULT NULL COMMENT '手机号',
+  role        VARCHAR(20) NOT NULL DEFAULT 'STUDENT' COMMENT '角色：STUDENT/MERCHANT/ADMIN',
+  status      TINYINT     NOT NULL DEFAULT 1 COMMENT '状态：1启用 0停用',
+  create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_username (username)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表';
+
+-- ------------------------------------------------------------
+-- 2. 商家主体
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS merchant (
+  id            BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+  user_id       BIGINT       NOT NULL COMMENT '关联 sys_user.id',
+  merchant_name VARCHAR(100) NOT NULL COMMENT '商家名称',
+  contact_phone VARCHAR(20)   DEFAULT NULL COMMENT '联系电话',
+  audit_status  VARCHAR(20)  NOT NULL DEFAULT 'PENDING' COMMENT '审核状态：PENDING/APPROVED/REJECTED',
+  create_time   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  update_time   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_user_id (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商家主体';
+
+-- ------------------------------------------------------------
+-- 3. 店铺
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS shop (
+  id               BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+  merchant_id      BIGINT       NOT NULL COMMENT '关联 merchant.id',
+  shop_name        VARCHAR(100) NOT NULL COMMENT '店铺名称',
+  description      VARCHAR(500)  DEFAULT NULL COMMENT '店铺简介',
+  logo             VARCHAR(255)  DEFAULT NULL COMMENT '店铺 logo',
+  address          VARCHAR(255)  DEFAULT NULL COMMENT '店铺地址',
+  business_status  VARCHAR(20)  NOT NULL DEFAULT 'OPEN' COMMENT '营业状态：OPEN/CLOSED',
+  delivery_enabled TINYINT      NOT NULL DEFAULT 1 COMMENT '是否支持商家配送：1是 0否',
+  pickup_enabled   TINYINT      NOT NULL DEFAULT 1 COMMENT '是否支持到店自取：1是 0否',
+  delivery_fee     DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '配送费',
+  create_time      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  update_time      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_merchant_id (merchant_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='店铺';
+
+-- ------------------------------------------------------------
+-- 4. 菜品分类
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS category (
+  id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  shop_id     BIGINT      NOT NULL COMMENT '关联 shop.id',
+  name        VARCHAR(50) NOT NULL COMMENT '分类名称',
+  sort        INT         NOT NULL DEFAULT 0 COMMENT '排序值',
+  status      TINYINT     NOT NULL DEFAULT 1 COMMENT '状态：1启用 0停用',
+  create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_shop_id (shop_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='菜品分类';
+
+-- ------------------------------------------------------------
+-- 5. 菜品
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS product (
+  id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+  shop_id     BIGINT        NOT NULL COMMENT '关联 shop.id',
+  category_id BIGINT         DEFAULT NULL COMMENT '关联 category.id',
+  name        VARCHAR(100)  NOT NULL COMMENT '菜品名称',
+  description VARCHAR(500)   DEFAULT NULL COMMENT '菜品介绍',
+  image       VARCHAR(255)   DEFAULT NULL COMMENT '图片地址',
+  price       DECIMAL(10,2) NOT NULL COMMENT '价格',
+  stock       INT           NOT NULL DEFAULT 0 COMMENT '库存',
+  sales       INT           NOT NULL DEFAULT 0 COMMENT '累计销量',
+  status      TINYINT       NOT NULL DEFAULT 1 COMMENT '状态：1上架 0下架',
+  create_time DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_shop_id (shop_id),
+  KEY idx_category_id (category_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='菜品';
+
+-- ------------------------------------------------------------
+-- 6. 购物车（一个用户 + 一个店铺 对应一个购物车）
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS cart (
+  id          BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',
+  user_id     BIGINT   NOT NULL COMMENT '关联 sys_user.id',
+  shop_id     BIGINT   NOT NULL COMMENT '关联 shop.id',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_user_shop (user_id, shop_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='购物车';
+
+-- ------------------------------------------------------------
+-- 7. 购物车商品明细
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS cart_item (
+  id          BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',
+  cart_id     BIGINT   NOT NULL COMMENT '关联 cart.id',
+  product_id  BIGINT   NOT NULL COMMENT '关联 product.id',
+  quantity    INT      NOT NULL DEFAULT 1 COMMENT '数量',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_cart_id (cart_id),
+  KEY idx_product_id (product_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='购物车商品明细';
+
+-- ------------------------------------------------------------
+-- 8. 订单主表
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS orders (
+  id            BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+  order_no      VARCHAR(32)   NOT NULL COMMENT '订单号（唯一）',
+  user_id       BIGINT        NOT NULL COMMENT '下单用户',
+  shop_id       BIGINT        NOT NULL COMMENT '所属店铺',
+  total_amount  DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '商品总额',
+  delivery_fee  DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '配送费',
+  pay_amount    DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '实付金额',
+  delivery_type VARCHAR(20)   NOT NULL DEFAULT 'DELIVERY' COMMENT '配送方式：DELIVERY/PICKUP',
+  address       VARCHAR(255)   DEFAULT NULL COMMENT '配送地址',
+  remark        VARCHAR(255)   DEFAULT NULL COMMENT '备注',
+  order_status  VARCHAR(30)   NOT NULL DEFAULT 'PENDING_PAYMENT' COMMENT '订单状态',
+  pay_status    VARCHAR(20)   NOT NULL DEFAULT 'UNPAID' COMMENT '支付状态：UNPAID/PAID',
+  create_time   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  pay_time      DATETIME       DEFAULT NULL COMMENT '支付时间',
+  update_time   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_order_no (order_no),
+  KEY idx_user_id (user_id),
+  KEY idx_shop_id (shop_id),
+  KEY idx_order_status (order_status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单主表';
+
+-- ------------------------------------------------------------
+-- 9. 订单商品明细（下单时快照）
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS order_item (
+  id            BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+  order_id      BIGINT        NOT NULL COMMENT '关联 orders.id',
+  product_id    BIGINT        NOT NULL COMMENT '关联 product.id',
+  product_name  VARCHAR(100)  NOT NULL COMMENT '下单时商品名称快照',
+  product_image VARCHAR(255)   DEFAULT NULL COMMENT '下单时商品图片快照',
+  price         DECIMAL(10,2) NOT NULL COMMENT '下单时单价快照',
+  quantity      INT           NOT NULL COMMENT '数量',
+  subtotal      DECIMAL(10,2) NOT NULL COMMENT '小计',
+  create_time   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_order_id (order_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单商品明细';
+
+-- ------------------------------------------------------------
+-- 10. 模拟支付记录
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS payment (
+  id             BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+  order_id       BIGINT        NOT NULL COMMENT '关联 orders.id',
+  payment_no     VARCHAR(32)   NOT NULL COMMENT '支付流水号（唯一）',
+  amount         DECIMAL(10,2) NOT NULL COMMENT '支付金额',
+  payment_method VARCHAR(20)   NOT NULL DEFAULT 'MOCK' COMMENT '支付方式：MOCK',
+  payment_status VARCHAR(20)   NOT NULL DEFAULT 'SUCCESS' COMMENT '支付状态：SUCCESS/FAILED',
+  pay_time       DATETIME       DEFAULT NULL COMMENT '支付时间',
+  create_time    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_payment_no (payment_no),
+  KEY idx_order_id (order_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='模拟支付记录';
+
+-- ------------------------------------------------------------
+-- 11.（可选）AI 对话日志
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ai_chat_log (
+  id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  user_id     BIGINT      NOT NULL COMMENT '用户',
+  session_id  VARCHAR(64) NOT NULL COMMENT '会话标识',
+  role        VARCHAR(20) NOT NULL COMMENT 'user/assistant',
+  content     TEXT        NOT NULL COMMENT '对话内容',
+  create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_user_session (user_id, session_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 对话日志（可选）';
+
+-- ------------------------------------------------------------
+-- 12.（可选）订单评价
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS review (
+  id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+  order_id    BIGINT       NOT NULL COMMENT '关联 orders.id',
+  user_id     BIGINT       NOT NULL COMMENT '评价用户',
+  shop_id     BIGINT       NOT NULL COMMENT '店铺',
+  rating      TINYINT      NOT NULL DEFAULT 5 COMMENT '评分 1-5',
+  content     VARCHAR(500)  DEFAULT NULL COMMENT '评价内容',
+  create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_order_id (order_id),
+  KEY idx_shop_id (shop_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单评价（可选）';
+
+-- ============================================================
+-- 演示数据（可选）
+-- 说明：password 列使用 "123456" 的 BCrypt 示例值。
+--       如登录失败，请调用 POST /api/auth/register 重新生成账号。
+-- ============================================================
+INSERT INTO sys_user (username, password, nickname, phone, role, status) VALUES
+  ('admin',    '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVEFDa', '平台管理员', '13800000000', 'ADMIN',    1),
+  ('student1', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVEFDa', '张三',       '13800000001', 'STUDENT',  1),
+  ('merchant1','$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVEFDa', '李老板',     '13800000002', 'MERCHANT', 1);
+
+INSERT INTO merchant (user_id, merchant_name, contact_phone, audit_status) VALUES
+  (3, '校园美食商家', '13800000002', 'APPROVED');
+
+INSERT INTO shop (merchant_id, shop_name, description, address, business_status, delivery_enabled, pickup_enabled, delivery_fee) VALUES
+  (1, '一食堂·家常菜', '校园周边家常小炒，实惠美味', '一食堂 2 楼 201', 'OPEN', 1, 1, 3.00);
+
+INSERT INTO category (shop_id, name, sort, status) VALUES
+  (1, '主食', 1, 1),
+  (1, '小炒', 2, 1),
+  (1, '饮品', 3, 1);
+
+INSERT INTO product (shop_id, category_id, name, description, price, stock, sales, status) VALUES
+  (1, 1, '蛋炒饭',       '粒粒分明，鸡蛋香浓郁',       12.00, 100, 0, 1),
+  (1, 1, '牛肉面',       '大块牛肉，汤浓味美',         15.00, 80,  0, 1),
+  (1, 2, '青椒肉丝',     '家常下饭小炒',               16.00, 60,  0, 1),
+  (1, 2, '番茄炒蛋',     '酸甜可口，老少皆宜',         13.00, 70,  0, 1),
+  (1, 3, '柠檬水',       '清爽解腻',                   5.00,  200, 0, 1);

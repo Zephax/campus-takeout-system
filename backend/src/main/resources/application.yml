@@ -1,0 +1,40 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+
+spring:
+  application:
+    name: campus-takeout
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/campus_takeout?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: root
+    hikari:
+      # 骨架阶段数据库未就绪时也不阻塞启动；接口联调前请确保 MySQL 可用
+      initialization-fail-timeout: -1
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+
+# JWT 配置：生产环境请通过环境变量覆盖，不要提交真实密钥
+campus:
+  jwt:
+    secret: campus-takeout-secret-key-please-change-in-production-0123456789
+    expire-hours: 24
+
+# Knife4j 接口文档：http://localhost:8080/api/doc.html
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn

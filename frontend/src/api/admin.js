@@ -62,7 +62,7 @@ const seedMerchants = () => [
   { id: 1, userId: 5, username: 'canteen1', merchantName: '一食堂家常菜档口', contactPhone: '135****7712', auditStatus: 'APPROVED', shopId: 1, shopName: '一食堂·家常菜', businessStatus: 'OPEN', createTime: daysAgo(95) },
   { id: 2, userId: 6, username: 'canteen2', merchantName: '二食堂香锅档口', contactPhone: '188****4516', auditStatus: 'APPROVED', shopId: 2, shopName: '二食堂·麻辣香锅', businessStatus: 'OPEN', createTime: daysAgo(88) },
   { id: 3, userId: 7, username: 'lightfood', merchantName: '三食堂轻食工坊', contactPhone: '133****6628', auditStatus: 'PENDING', shopId: 3, shopName: '三食堂·轻食沙拉', businessStatus: 'CLOSED', createTime: daysAgo(3) },
-  { id: 4, userId: 8, username: 'noodle', merchantName: '北门兰州牛肉面', contactPhone: '186****9034', auditStatus: 'REJECTED', shopId: 4, shopName: '北门·兰州牛肉面', businessStatus: 'CLOSED', createTime: daysAgo(9) },
+  { id: 4, userId: 8, username: 'noodle', merchantName: '北门兰州牛肉面', contactPhone: '186****9034', auditStatus: 'REJECTED', rejectReason: '证照信息不完整，请补充后重新提交', shopId: 4, shopName: '北门·兰州牛肉面', businessStatus: 'CLOSED', createTime: daysAgo(9) },
   { id: 5, userId: null, username: '-', merchantName: '南门炸鸡小铺', contactPhone: '150****4419', auditStatus: 'PENDING', shopId: null, shopName: '（待开店）', businessStatus: 'CLOSED', createTime: daysAgo(1) }
 ]
 
@@ -157,15 +157,22 @@ function mockMerchantPage(params = {}) {
   return paginate(list, params)
 }
 
-function mockAuditMerchant(id, auditStatus) {
+function mockAuditMerchant(id, auditStatus, rejectReason) {
   const store = readStore()
   const merchant = store.merchants.find((item) => item.id === Number(id))
   if (!merchant) throw fail('商家不存在')
   if (!['APPROVED', 'REJECTED'].includes(auditStatus)) throw fail('审核结果不合法')
   if (merchant.auditStatus === auditStatus) throw fail('商家已处于该审核状态')
+  if (auditStatus === 'REJECTED') {
+    const reason = String(rejectReason || '').trim()
+    if (!reason) throw fail('驳回时必须填写驳回原因')
+    merchant.rejectReason = reason
+    // 审核驳回时同步关店，避免驳回商家继续接单
+    merchant.businessStatus = 'CLOSED'
+  } else {
+    merchant.rejectReason = null
+  }
   merchant.auditStatus = auditStatus
-  // 审核驳回时同步关店，避免驳回商家继续接单；通过后仍需商家自行开店
-  if (auditStatus === 'REJECTED') merchant.businessStatus = 'CLOSED'
   writeStore(store)
   return clone(merchant)
 }
@@ -201,10 +208,10 @@ export const getAdminMerchants = (params) =>
     () => mockMerchantPage(params)
   )
 
-export const auditAdminMerchant = (id, auditStatus) =>
+export const auditAdminMerchant = (id, auditStatus, rejectReason) =>
   withFallback(
-    () => request.put(`/admin/merchants/${id}/audit`, { auditStatus }),
-    () => mockAuditMerchant(id, auditStatus)
+    () => request.put(`/admin/merchants/${id}/audit`, { auditStatus, rejectReason }),
+    () => mockAuditMerchant(id, auditStatus, rejectReason)
   )
 
 export const updateAdminMerchantShopStatus = (id, businessStatus) =>

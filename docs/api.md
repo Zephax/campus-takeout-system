@@ -83,6 +83,47 @@
 | POST | /api/merchant/orders/{id}/prepare | 开始制作 |
 | POST | /api/merchant/orders/{id}/complete | 完成订单 |
 
+### 管理端（仅 ADMIN 角色）
+
+登录后需携带 JWT；非 ADMIN 角色访问返回 `code=403`。列表接口返回 MyBatis-Plus `Page` 结构（`records` / `total` / `current` / `size` / `pages`），单页上限 50。
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /api/admin/users | 用户分页查询，参数 `keyword`（账号/昵称/手机号）、`role`、`status`、`page`、`size` |
+| PUT | /api/admin/users/{id}/status | 启用/停用账号，body `{ "status": 1 }`；管理员账号不允许停用 |
+| GET | /api/admin/merchants | 商家分页查询，参数 `keyword`（商家/店铺/电话）、`auditStatus`、`page`、`size` |
+| PUT | /api/admin/merchants/{id}/audit | 入驻审核，body `{ "auditStatus": "APPROVED" \| "REJECTED", "rejectReason": "..." }`；驳回时 `rejectReason` 必填并同步关店，通过时清空 `rejectReason` |
+| PUT | /api/admin/merchants/{id}/shop-status | 营业状态控制，body `{ "businessStatus": "CLOSED" }`；仅已通过审核且已创建店铺的商家可操作 |
+| GET | /api/admin/logs | 操作日志分页查询，参数 `action`（USER_STATUS/AUDIT_MERCHANT/SHOP_STATUS）、`page`、`size`，按 id 倒序 |
+
+商家审核接口规则：
+
+- `auditStatus` 仅允许 `APPROVED` / `REJECTED`；与当前状态相同时返回 `code=400`「商家已处于该审核状态」。
+- 驳回（`REJECTED`）时 `rejectReason` 去空格后必须非空，否则返回 `code=400`「驳回时必须填写驳回原因」；最长 200 字。
+- 通过（`APPROVED`）时忽略并清空 `rejectReason`。
+- 驳回时该商家所有店铺的 `business_status` 置为 `CLOSED`。
+- 写接口均为「读取旧值 → 条件 UPDATE」防并发，条件列被并发修改时返回 `code=400`「状态已变更，请刷新后重试」。
+
+操作日志接口 `GET /api/admin/logs`：返回 `Page<AdminOperationLog>`，字段含 `id`、`operatorId`（操作人）、`action`、`targetType`、`targetId`、`detail`（如「驳回：原因」）、`createTime`；三个写接口成功后异步不阻断地写入日志。
+
+商家列表项结构（关联账号与店铺由后端补齐）：
+
+```json
+{
+  "id": 1,
+  "userId": 3,
+  "username": "merchant1",
+  "merchantName": "校园美食商家",
+  "contactPhone": "13800000002",
+  "auditStatus": "APPROVED",
+  "rejectReason": null,
+  "shopId": 1,
+  "shopName": "一食堂·家常菜",
+  "businessStatus": "OPEN",
+  "createTime": "2026-12-11T10:00:00"
+}
+```
+
 ### AI
 
 AI 接口为「规则解析条件 + 查库打分」实现：未配置 `AI_API_KEY` 时返回 `source=RULE` 的本地推荐，模型可用时叠加 LLM 润色（`source=LLM`），任何失败自动降级，接口始终返回 200。

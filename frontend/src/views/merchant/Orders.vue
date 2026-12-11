@@ -1,8 +1,427 @@
 <template>
   <div class="page-container">
-    <h2>订单管理</h2>
-    <el-card>
-      <el-empty description="订单列表、接单、制作、完成待接入 /api/merchant/orders 相关接口" />
+    <div class="page-head">
+      <div>
+        <h2>订单管理</h2>
+        <p class="sub">待接单订单可直接接单或拒单，接单后开始制作，出餐完成点「完成」</p>
+      </div>
+      <el-button :loading="loading" @click="loadOrders">
+        <el-icon><Refresh /></el-icon>
+        <span>刷新</span>
+      </el-button>
+    </div>
+
+    <el-alert v-if="hint" class="hint" :title="hint" type="warning" :closable="false" show-icon />
+
+    <el-tabs v-model="activeStatus" class="status-tabs" @tab-change="handleTabChange">
+      <el-tab-pane v-for="tab in statusTabs" :key="tab.value" :label="tab.label" :name="tab.value" />
+    </el-tabs>
+
+    <el-card shadow="never">
+      <el-table v-loading="loading" :data="orders" row-key="id" empty-text="暂无相关订单">
+        <el-table-column label="订单号 / 下单时间" min-width="180">
+          <template #default="{ row }">
+            <div class="order-no">{{ row.orderNo }}</div>
+            <div class="order-time">{{ formatDateTime(row.createTime) }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="菜品" min-width="220">
+          <template #default="{ row }">
+            <div v-for="item in row.items" :key="item.id" class="item-line">
+              <span class="item-name">{{ item.productName }}</span>
+              <span class="item-qty">× {{ item.quantity }}</span>
+            </div>
+            <div v-if="row.remark" class="remark">备注：{{ row.remark }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="顾客 / 配送" min-width="180">
+          <template #default="{ row }">
+            <div>{{ row.receiverName || '顾客' }} {{ row.receiverPhone || '' }}</div>
+            <div class="delivery">
+              {{ DELIVERY_TYPE_TEXT[row.deliveryType] || '-' }}
+            </div>
+            <div v-if="row.address" class="address">{{ row.address }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="实付" width="100" align="right">
+          <template #default="{ row }">
+            <span class="amount">¥{{ formatMoney(row.payAmount) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="110" align="center">
+          <template #default="{ row }">
+            <el-tag size="small" :type="merchantOrderStatusOf(row).type">
+              {{ merchantOrderStatusOf(row).text }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="170" align="center" fixed="right">
+          <template #default="{ row }">
+            <template v-if="row.orderStatus === 'PENDING_ACCEPT' && !row.acceptTime">
+              <el-button
+                link
+                type="primary"
+                :loading="actingId === row.id"
+                @click="handleAccept(row)"
+              >
+                接单
+              </el-button>
+              <el-button link type="danger" :loading="actingId === row.id" @click="handleReject(row)">
+                拒单
+              </el-button>
+            </template>
+            <el-button
+              v-else-if="row.orderStatus === 'PENDING_ACCEPT'"
+              link
+              type="primary"
+              :loading="actingId === row.id"
+              @click="handlePrepare(row)"
+            >
+              开始制作
+            </el-button>
+            <el-button
+              v-else-if="row.orderStatus === 'PREPARING'"
+              link
+              type="success"
+              :loading="actingId === row.id"
+              @click="handleComplete(row)"
+            >
+              完成
+            </el-button>
+            <el-button link @click="openDetail(row)">详情</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        class="pager"
+        layout="total, prev, pager, next"
+        :page-size="pageSize"
+        :total="total"
+        background
+        @current-change="loadOrders"
+      />
     </el-card>
+
+    <el-drawer v-model="detailVisible" title="订单详情" size="440px">
+      <template v-if="currentOrder">
+        <el-descriptions :column="1" border size="small">
+          <el-descriptions-item label="订单号">{{ currentOrder.orderNo }}</el-descriptions-item>
+          <el-descriptions-item label="订单状态">
+            <el-tag size="small" :type="merchantOrderStatusOf(currentOrder).type">
+              {{ merchantOrderStatusOf(currentOrder).text }}
+            </el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="顾客">
+            {{ currentOrder.receiverName || '-' }} {{ currentOrder.receiverPhone || '' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="配送方式">
+            {{ DELIVERY_TYPE_TEXT[currentOrder.deliveryType] || '-' }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="currentOrder.address" label="配送地址">
+            {{ currentOrder.address }}
+          </el-descriptions-item>
+          <el-descriptions-item label="下单时间">
+            {{ formatDateTime(currentOrder.createTime) }}
+          </el-descriptions-item>
+          <el-descriptions-item label="支付时间">
+            {{ currentOrder.payTime ? formatDateTime(currentOrder.payTime) : '未支付' }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="currentOrder.rejectReason" label="拒单原因">
+            {{ currentOrder.rejectReason }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="currentOrder.remark" label="备注">
+            {{ currentOrder.remark }}
+          </el-descriptions-item>
+        </el-descriptions>
+
+        <el-table :data="currentOrder.items" size="small" class="items-table">
+          <el-table-column prop="productName" label="菜品" min-width="120" />
+          <el-table-column prop="quantity" label="数量" width="60" align="center" />
+          <el-table-column label="小计" width="90" align="right">
+            <template #default="{ row }">¥{{ formatMoney(row.subtotal) }}</template>
+          </el-table-column>
+        </el-table>
+
+        <div class="detail-amounts">
+          <div class="line"><span>商品金额</span><span>¥{{ formatMoney(currentOrder.totalAmount) }}</span></div>
+          <div class="line"><span>配送费</span><span>¥{{ formatMoney(currentOrder.deliveryFee) }}</span></div>
+          <div class="line total">
+            <span>实付金额</span><span class="pay">¥{{ formatMoney(currentOrder.payAmount) }}</span>
+          </div>
+        </div>
+      </template>
+    </el-drawer>
   </div>
 </template>
+
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  acceptMerchantOrder,
+  completeMerchantOrder,
+  getMerchantOrders,
+  merchantOrderStatusOf,
+  prepareMerchantOrder,
+  rejectMerchantOrder
+} from '@/api/merchant'
+import { DELIVERY_TYPE_TEXT } from '@/api/order'
+import { apiStatus } from '@/api/mock'
+import { isDemoMode } from '@/utils/demo'
+import { formatDateTime, formatMoney } from '@/utils/format'
+
+const route = useRoute()
+
+const statusTabs = [
+  { label: '全部', value: '' },
+  { label: '待接单', value: 'PENDING_ACCEPT' },
+  { label: '制作中', value: 'PREPARING' },
+  { label: '已完成', value: 'COMPLETED' },
+  { label: '已拒单', value: 'REJECTED' },
+  { label: '已取消', value: 'CANCELLED' }
+]
+
+const orders = ref([])
+const loading = ref(true)
+const total = ref(0)
+const page = ref(1)
+const pageSize = ref(10)
+const actingId = ref(0)
+
+const activeStatus = ref(
+  statusTabs.some((tab) => tab.value === route.query.status) ? String(route.query.status) : ''
+)
+
+const detailVisible = ref(false)
+const currentOrder = ref(null)
+
+const hint = computed(() => {
+  if (isDemoMode()) return '演示模式：订单为本地假数据，接单/拒单/制作/完成只改变本地状态'
+  if (apiStatus.degraded) return `后端接口暂不可用（${apiStatus.reason}），已降级为本地演示数据`
+  return ''
+})
+
+async function loadOrders() {
+  loading.value = true
+  try {
+    const params = { page: page.value, size: pageSize.value }
+    if (activeStatus.value) params.status = activeStatus.value
+    const data = await getMerchantOrders(params)
+    const records = data?.records || data?.list || (Array.isArray(data) ? data : [])
+    orders.value = records
+    total.value = Number(data?.total ?? records.length)
+    if (currentOrder.value) {
+      currentOrder.value = records.find((order) => order.id === currentOrder.value.id) || currentOrder.value
+    }
+  } catch (error) {
+    orders.value = []
+    total.value = 0
+  } finally {
+    loading.value = false
+  }
+}
+
+function handleTabChange() {
+  page.value = 1
+  loadOrders()
+}
+
+function replaceOrder(updated) {
+  if (!updated) return
+  const index = orders.value.findIndex((order) => order.id === updated.id)
+  if (index >= 0) {
+    // 状态筛选下更新后可能不再属于当前 Tab，刷新列表更准确
+    if (activeStatus.value && updated.orderStatus !== activeStatus.value) {
+      loadOrders()
+    } else {
+      orders.value.splice(index, 1, updated)
+    }
+  }
+  if (currentOrder.value?.id === updated.id) currentOrder.value = updated
+}
+
+async function handleAccept(row) {
+  try {
+    await ElMessageBox.confirm(`确认接单「${row.orderNo}」吗？接单后请尽快开始制作。`, '接单', {
+      type: 'warning',
+      confirmButtonText: '接单',
+      cancelButtonText: '再等等'
+    })
+  } catch (error) {
+    return
+  }
+  actingId.value = row.id
+  try {
+    const updated = await acceptMerchantOrder(row.id)
+    replaceOrder(updated)
+    ElMessage.success('已接单，可点击「开始制作」')
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  } finally {
+    actingId.value = 0
+  }
+}
+
+async function handleReject(row) {
+  let reason = ''
+  try {
+    const result = await ElMessageBox.prompt('请填写拒单原因，将展示给顾客（如食材售罄）', '拒单', {
+      type: 'warning',
+      confirmButtonText: '确认拒单',
+      cancelButtonText: '取消',
+      inputPlaceholder: '拒单原因',
+      inputValidator: (value) => (String(value || '').trim() ? true : '请填写拒单原因')
+    })
+    reason = String(result.value || '').trim()
+  } catch (error) {
+    return
+  }
+  actingId.value = row.id
+  try {
+    const updated = await rejectMerchantOrder(row.id, reason)
+    replaceOrder(updated)
+    ElMessage.success('已拒单，顾客将收到退款')
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  } finally {
+    actingId.value = 0
+  }
+}
+
+async function handlePrepare(row) {
+  actingId.value = row.id
+  try {
+    const updated = await prepareMerchantOrder(row.id)
+    replaceOrder(updated)
+    ElMessage.success('已开始制作')
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  } finally {
+    actingId.value = 0
+  }
+}
+
+async function handleComplete(row) {
+  try {
+    await ElMessageBox.confirm(`确认「${row.orderNo}」已出餐/已交付？完成后不可撤销。`, '完成订单', {
+      type: 'warning',
+      confirmButtonText: '确认完成',
+      cancelButtonText: '取消'
+    })
+  } catch (error) {
+    return
+  }
+  actingId.value = row.id
+  try {
+    const updated = await completeMerchantOrder(row.id)
+    replaceOrder(updated)
+    ElMessage.success('订单已完成')
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  } finally {
+    actingId.value = 0
+  }
+}
+
+function openDetail(row) {
+  currentOrder.value = row
+  detailVisible.value = true
+}
+
+onMounted(loadOrders)
+</script>
+
+<style scoped>
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.page-head h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+.sub {
+  margin: 0;
+  color: #909399;
+  font-size: 13px;
+}
+.hint {
+  margin-bottom: 12px;
+}
+.status-tabs {
+  margin-bottom: 4px;
+}
+.order-no {
+  font-size: 13px;
+  color: #303133;
+}
+.order-time {
+  margin-top: 2px;
+  color: #909399;
+  font-size: 12px;
+}
+.item-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: #606266;
+}
+.item-qty {
+  color: #909399;
+  flex-shrink: 0;
+}
+.remark {
+  margin-top: 4px;
+  color: #e6a23c;
+  font-size: 12px;
+}
+.delivery {
+  color: #606266;
+  font-size: 12px;
+}
+.address {
+  color: #909399;
+  font-size: 12px;
+}
+.amount {
+  color: #f56c6c;
+  font-weight: 600;
+}
+.pager {
+  margin-top: 16px;
+  justify-content: flex-end;
+}
+.items-table {
+  margin-top: 16px;
+}
+.detail-amounts {
+  margin-top: 16px;
+  padding: 12px 16px;
+  background: #fafafa;
+  border-radius: 8px;
+}
+.line {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: #606266;
+  font-size: 13px;
+}
+.line.total {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed #dcdfe6;
+  color: #303133;
+}
+.pay {
+  color: #f56c6c;
+  font-weight: 600;
+}
+</style>

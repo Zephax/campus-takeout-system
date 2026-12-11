@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { setDemoMode } from '@/utils/demo'
 
 export const useUserStore = defineStore('user', {
   state: () => ({
@@ -22,6 +23,8 @@ export const useUserStore = defineStore('user', {
       this.userInfo = null
       localStorage.removeItem('token')
       localStorage.removeItem('userInfo')
+      // 退出登录同时关闭演示模式，避免假数据残留到下一次真实登录
+      setDemoMode(false)
     }
   }
 })

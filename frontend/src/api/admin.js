@@ -1,0 +1,214 @@
+import { ElMessage } from 'element-plus'
+import request from '@/utils/request'
+import { withFallback } from './mock'
+
+/**
+ * 管理员端接口封装（用户管理 / 商家管理）。
+ *
+ * 后端暂未提供 /api/admin/** 接口，这里全部走 withFallback：
+ * 演示模式或接口不可用时返回本地假数据，假数据存 localStorage，刷新后启停用/审核结果仍在。
+ *
+ * 约定：账号、密码等敏感字段不落前端假数据；启停用与审核只传目标状态值，
+ * 由后端校验操作权限与状态流转合法性（如已通过的商家不再重复审核）。
+ */
+
+const STORE_KEY = 'takeout.adminMock'
+
+export const USER_ROLE_TEXT = {
+  STUDENT: '学生',
+  MERCHANT: '商家',
+  ADMIN: '管理员'
+}
+
+export const USER_STATUS = {
+  1: { text: '启用', type: 'success' },
+  0: { text: '停用', type: 'info' }
+}
+
+export const AUDIT_STATUS = {
+  PENDING: { text: '待审核', type: 'warning' },
+  APPROVED: { text: '已通过', type: 'success' },
+  REJECTED: { text: '已驳回', type: 'danger' }
+}
+
+export const BUSINESS_STATUS = {
+  OPEN: { text: '营业中', type: 'success' },
+  CLOSED: { text: '已打烊', type: 'info' }
+}
+
+export const userStatusOf = (status) => USER_STATUS[Number(status)] || { text: '未知', type: 'info' }
+export const auditStatusOf = (status) => AUDIT_STATUS[status] || { text: '待审核', type: 'warning' }
+export const businessStatusOf = (status) => BUSINESS_STATUS[status] || { text: '已打烊', type: 'info' }
+
+/* ------------------------------ 本地假数据 ------------------------------ */
+
+const clone = (value) => JSON.parse(JSON.stringify(value))
+
+const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
+
+const seedUsers = () => [
+  { id: 1, username: 'admin', nickname: '平台管理员', phone: '139****0001', role: 'ADMIN', status: 1, createTime: daysAgo(120) },
+  { id: 2, username: 'zhangsan', nickname: '张三', phone: '138****2043', role: 'STUDENT', status: 1, createTime: daysAgo(66) },
+  { id: 3, username: 'lisi', nickname: '李四', phone: '137****8891', role: 'STUDENT', status: 1, createTime: daysAgo(52) },
+  { id: 4, username: 'wangwu', nickname: '王五', phone: '159****3320', role: 'STUDENT', status: 0, createTime: daysAgo(41) },
+  { id: 5, username: 'canteen1', nickname: '一食堂管理员', phone: '135****7712', role: 'MERCHANT', status: 1, createTime: daysAgo(95) },
+  { id: 6, username: 'canteen2', nickname: '二食堂管理员', phone: '188****4516', role: 'MERCHANT', status: 1, createTime: daysAgo(88) },
+  { id: 7, username: 'lightfood', nickname: '轻食店主', phone: '133****6628', role: 'MERCHANT', status: 1, createTime: daysAgo(20) },
+  { id: 8, username: 'noodle', nickname: '牛肉面店主', phone: '186****9034', role: 'MERCHANT', status: 0, createTime: daysAgo(12) },
+  { id: 9, username: 'zhaoliu', nickname: '赵六', phone: '152****7781', role: 'STUDENT', status: 1, createTime: daysAgo(7) }
+]
+
+const seedMerchants = () => [
+  { id: 1, userId: 5, username: 'canteen1', merchantName: '一食堂家常菜档口', contactPhone: '135****7712', auditStatus: 'APPROVED', shopId: 1, shopName: '一食堂·家常菜', businessStatus: 'OPEN', createTime: daysAgo(95) },
+  { id: 2, userId: 6, username: 'canteen2', merchantName: '二食堂香锅档口', contactPhone: '188****4516', auditStatus: 'APPROVED', shopId: 2, shopName: '二食堂·麻辣香锅', businessStatus: 'OPEN', createTime: daysAgo(88) },
+  { id: 3, userId: 7, username: 'lightfood', merchantName: '三食堂轻食工坊', contactPhone: '133****6628', auditStatus: 'PENDING', shopId: 3, shopName: '三食堂·轻食沙拉', businessStatus: 'CLOSED', createTime: daysAgo(3) },
+  { id: 4, userId: 8, username: 'noodle', merchantName: '北门兰州牛肉面', contactPhone: '186****9034', auditStatus: 'REJECTED', shopId: 4, shopName: '北门·兰州牛肉面', businessStatus: 'CLOSED', createTime: daysAgo(9) },
+  { id: 5, userId: null, username: '-', merchantName: '南门炸鸡小铺', contactPhone: '150****4419', auditStatus: 'PENDING', shopId: null, shopName: '（待开店）', businessStatus: 'CLOSED', createTime: daysAgo(1) }
+]
+
+function readStore() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.merchants)) return parsed
+    }
+  } catch (e) {
+    // 数据损坏或存储不可用时重新播种
+  }
+  const seeded = { users: seedUsers(), merchants: seedMerchants() }
+  writeStore(seeded)
+  return seeded
+}
+
+function writeStore(store) {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(store))
+  } catch (e) {
+    // 存储不可用只影响刷新后保留，不影响本次会话
+  }
+}
+
+function fail(message) {
+  ElMessage.error(message)
+  const error = new Error(message)
+  error.isBusiness = true
+  error.code = 400
+  return error
+}
+
+function paginate(list, params = {}) {
+  const page = Math.max(1, Number(params.page) || 1)
+  const size = Math.max(1, Number(params.size) || 10)
+  const start = (page - 1) * size
+  return {
+    records: clone(list.slice(start, start + size)),
+    total: list.length,
+    current: page,
+    size,
+    pages: Math.ceil(list.length / size)
+  }
+}
+
+/* -------------------------------- 用户管理 -------------------------------- */
+
+function mockUserPage(params = {}) {
+  const keyword = String(params.keyword || '').trim()
+  const role = String(params.role || '').trim()
+  const hasStatus = params.status === 0 || params.status === 1 || params.status === '0' || params.status === '1'
+  const status = hasStatus ? Number(params.status) : null
+
+  let list = readStore().users.slice()
+  if (keyword) {
+    list = list.filter((user) =>
+      `${user.username}${user.nickname || ''}${user.phone || ''}`.includes(keyword)
+    )
+  }
+  if (role) list = list.filter((user) => user.role === role)
+  if (status !== null) list = list.filter((user) => Number(user.status) === status)
+  list = list.slice().sort((a, b) => b.id - a.id)
+  return paginate(list, params)
+}
+
+function mockUpdateUserStatus(id, status) {
+  const store = readStore()
+  const user = store.users.find((item) => item.id === Number(id))
+  if (!user) throw fail('用户不存在')
+  if (user.role === 'ADMIN') throw fail('管理员账号不允许停用')
+  user.status = Number(status) === 1 ? 1 : 0
+  writeStore(store)
+  return clone(user)
+}
+
+/* -------------------------------- 商家管理 -------------------------------- */
+
+function mockMerchantPage(params = {}) {
+  const keyword = String(params.keyword || '').trim()
+  const auditStatus = String(params.auditStatus || '').trim()
+
+  let list = readStore().merchants.slice()
+  if (keyword) {
+    list = list.filter((merchant) =>
+      `${merchant.merchantName}${merchant.shopName || ''}${merchant.contactPhone || ''}`.includes(keyword)
+    )
+  }
+  if (auditStatus) list = list.filter((merchant) => merchant.auditStatus === auditStatus)
+  list = list.slice().sort((a, b) => b.id - a.id)
+  return paginate(list, params)
+}
+
+function mockAuditMerchant(id, auditStatus) {
+  const store = readStore()
+  const merchant = store.merchants.find((item) => item.id === Number(id))
+  if (!merchant) throw fail('商家不存在')
+  if (!['APPROVED', 'REJECTED'].includes(auditStatus)) throw fail('审核结果不合法')
+  if (merchant.auditStatus === auditStatus) throw fail('商家已处于该审核状态')
+  merchant.auditStatus = auditStatus
+  // 审核驳回时同步关店，避免驳回商家继续接单；通过后仍需商家自行开店
+  if (auditStatus === 'REJECTED') merchant.businessStatus = 'CLOSED'
+  writeStore(store)
+  return clone(merchant)
+}
+
+function mockUpdateShopStatus(id, businessStatus) {
+  const store = readStore()
+  const merchant = store.merchants.find((item) => item.id === Number(id))
+  if (!merchant) throw fail('商家不存在')
+  if (merchant.auditStatus !== 'APPROVED') throw fail('商家未通过审核，无法修改营业状态')
+  if (!merchant.shopId) throw fail('该商家尚未创建店铺')
+  merchant.businessStatus = businessStatus === 'OPEN' ? 'OPEN' : 'CLOSED'
+  writeStore(store)
+  return clone(merchant)
+}
+
+/* -------------------------------- 对外接口 -------------------------------- */
+
+export const getAdminUsers = (params) =>
+  withFallback(
+    () => request.get('/admin/users', { params }),
+    () => mockUserPage(params)
+  )
+
+export const updateAdminUserStatus = (id, status) =>
+  withFallback(
+    () => request.put(`/admin/users/${id}/status`, { status }),
+    () => mockUpdateUserStatus(id, status)
+  )
+
+export const getAdminMerchants = (params) =>
+  withFallback(
+    () => request.get('/admin/merchants', { params }),
+    () => mockMerchantPage(params)
+  )
+
+export const auditAdminMerchant = (id, auditStatus) =>
+  withFallback(
+    () => request.put(`/admin/merchants/${id}/audit`, { auditStatus }),
+    () => mockAuditMerchant(id, auditStatus)
+  )
+
+export const updateAdminMerchantShopStatus = (id, businessStatus) =>
+  withFallback(
+    () => request.put(`/admin/merchants/${id}/shop-status`, { businessStatus }),
+    () => mockUpdateShopStatus(id, businessStatus)
+  )

@@ -34,6 +34,12 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
+        <!-- 仅用于 BCrypt 密码哈希，不引入完整 spring-security 过滤器链 -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-crypto</artifactId>
+        </dependency>
+
         <!-- MyBatis-Plus（Spring Boot 3） -->
         <dependency>
             <groupId>com.baomidou</groupId>

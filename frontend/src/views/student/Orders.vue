@@ -1,8 +1,391 @@
 <template>
-  <div class="page-container">
-    <h2>我的订单</h2>
-    <el-card>
-      <el-empty description="订单列表与模拟支付待接入 /api/orders 相关接口" />
-    </el-card>
+  <div class="page-container orders-page">
+    <div class="page-head">
+      <div>
+        <h2>我的订单</h2>
+        <p class="sub">待支付订单可模拟支付，支付后等待商家接单</p>
+      </div>
+      <el-button :loading="loading" @click="loadOrders">刷新</el-button>
+    </div>
+
+    <el-alert v-if="hint" class="hint" :title="hint" type="warning" :closable="false" show-icon />
+
+    <el-tabs v-model="activeStatus" class="status-tabs">
+      <el-tab-pane v-for="tab in statusTabs" :key="tab.value" :label="tab.label" :name="tab.value" />
+    </el-tabs>
+
+    <el-skeleton v-if="loading" :rows="6" animated class="skeleton" />
+
+    <el-empty v-else-if="!visibleOrders.length" description="暂无相关订单">
+      <el-button type="primary" @click="router.push('/student/home')">去点餐</el-button>
+    </el-empty>
+
+    <template v-else>
+      <el-card v-for="order in visibleOrders" :key="order.id" class="order-card" shadow="never">
+        <template #header>
+          <div class="order-head">
+            <div class="left">
+              <span class="shop">{{ order.shopName || '店铺' }}</span>
+              <span class="time">{{ formatDateTime(order.createTime) }}</span>
+            </div>
+            <el-tag size="small" :type="orderStatusOf(order.orderStatus).type">
+              {{ orderStatusOf(order.orderStatus).text }}
+            </el-tag>
+          </div>
+        </template>
+
+        <div class="order-body">
+          <div class="items">
+            <div v-for="item in order.items" :key="item.id" class="item-line">
+              <span class="item-name">{{ item.productName }} × {{ item.quantity }}</span>
+              <span class="item-sub">¥{{ formatMoney(item.subtotal) }}</span>
+            </div>
+            <div class="order-meta">
+              <span>{{ DELIVERY_TYPE_TEXT[order.deliveryType] || order.deliveryType }}</span>
+              <span>订单号 {{ order.orderNo }}</span>
+            </div>
+          </div>
+
+          <div class="order-side">
+            <div class="pay">
+              实付 <span>¥{{ formatMoney(order.payAmount) }}</span>
+            </div>
+            <div class="actions">
+              <el-button size="small" @click="openDetail(order)">查看详情</el-button>
+              <template v-if="order.orderStatus === 'PENDING_PAYMENT'">
+                <el-button size="small" @click="handleCancel(order)">取消订单</el-button>
+                <el-button
+                  size="small"
+                  type="primary"
+                  :loading="paying === order.id"
+                  @click="handlePay(order)"
+                >
+                  模拟支付
+                </el-button>
+              </template>
+            </div>
+          </div>
+        </div>
+      </el-card>
+    </template>
+
+    <el-drawer v-model="detailVisible" title="订单详情" size="480px">
+      <template v-if="currentOrder">
+        <el-descriptions :column="1" border size="small">
+          <el-descriptions-item label="订单状态">
+            <el-tag size="small" :type="orderStatusOf(currentOrder.orderStatus).type">
+              {{ orderStatusOf(currentOrder.orderStatus).text }}
+            </el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="订单号">{{ currentOrder.orderNo }}</el-descriptions-item>
+          <el-descriptions-item label="店铺">{{ currentOrder.shopName || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="下单时间">
+            {{ formatDateTime(currentOrder.createTime) }}
+          </el-descriptions-item>
+          <el-descriptions-item label="支付时间">
+            {{ currentOrder.payTime ? formatDateTime(currentOrder.payTime) : '未支付' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="配送方式">
+            {{ DELIVERY_TYPE_TEXT[currentOrder.deliveryType] || '-' }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="currentOrder.address" label="配送地址">
+            {{ currentOrder.address }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="currentOrder.remark" label="备注">
+            {{ currentOrder.remark }}
+          </el-descriptions-item>
+        </el-descriptions>
+
+        <el-table :data="currentOrder.items" size="small" class="items-table">
+          <el-table-column prop="productName" label="菜品" min-width="120" />
+          <el-table-column prop="quantity" label="数量" width="60" align="center" />
+          <el-table-column label="小计" width="90" align="right">
+            <template #default="{ row }">¥{{ formatMoney(row.subtotal) }}</template>
+          </el-table-column>
+        </el-table>
+
+        <div class="detail-amounts">
+          <div class="line"><span>商品金额</span><span>¥{{ formatMoney(currentOrder.totalAmount) }}</span></div>
+          <div class="line"><span>配送费</span><span>¥{{ formatMoney(currentOrder.deliveryFee) }}</span></div>
+          <div class="line total">
+            <span>实付金额</span><span class="pay">¥{{ formatMoney(currentOrder.payAmount) }}</span>
+          </div>
+        </div>
+
+        <div v-if="currentOrder.orderStatus === 'PENDING_PAYMENT'" class="detail-actions">
+          <el-button class="wide" @click="handleCancel(currentOrder)">取消订单</el-button>
+          <el-button
+            class="wide"
+            type="primary"
+            :loading="paying === currentOrder.id"
+            @click="handlePay(currentOrder)"
+          >
+            模拟支付
+          </el-button>
+        </div>
+      </template>
+    </el-drawer>
   </div>
 </template>
+
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  cancelOrder,
+  DELIVERY_TYPE_TEXT,
+  getOrderDetail,
+  getOrders,
+  orderStatusOf,
+  payOrder
+} from '@/api/order'
+import { apiStatus } from '@/api/mock'
+import { isDemoMode } from '@/utils/demo'
+import { formatDateTime, formatMoney } from '@/utils/format'
+
+const route = useRoute()
+const router = useRouter()
+
+const statusTabs = [
+  { label: '全部', value: 'ALL', statuses: [] },
+  { label: '待支付', value: 'PENDING_PAYMENT', statuses: ['PENDING_PAYMENT'] },
+  { label: '待接单', value: 'PENDING_ACCEPT', statuses: ['PENDING_ACCEPT'] },
+  { label: '制作中', value: 'PREPARING', statuses: ['PREPARING'] },
+  { label: '已完成', value: 'COMPLETED', statuses: ['COMPLETED'] },
+  { label: '已取消', value: 'CLOSED', statuses: ['CANCELLED', 'REJECTED'] }
+]
+
+const orders = ref([])
+const loading = ref(true)
+const paying = ref(0)
+const detailVisible = ref(false)
+const currentOrder = ref(null)
+const activeStatus = ref(
+  statusTabs.some((tab) => tab.value === route.query.status) ? String(route.query.status) : 'ALL'
+)
+
+const hint = computed(() => {
+  if (isDemoMode()) return '演示模式：订单为浏览器本地假数据，模拟支付不会产生真实扣款'
+  if (apiStatus.degraded) return `后端接口暂不可用（${apiStatus.reason}），已降级为演示数据`
+  return ''
+})
+
+const visibleOrders = computed(() => {
+  const tab = statusTabs.find((item) => item.value === activeStatus.value)
+  if (!tab || !tab.statuses.length) return orders.value
+  return orders.value.filter((order) => tab.statuses.includes(order.orderStatus))
+})
+
+async function loadOrders() {
+  loading.value = true
+  try {
+    const data = await getOrders()
+    orders.value = Array.isArray(data) ? data : []
+  } catch (error) {
+    orders.value = []
+  } finally {
+    loading.value = false
+  }
+}
+
+function replaceOrder(updated) {
+  if (!updated) return
+  const index = orders.value.findIndex((order) => order.id === updated.id)
+  if (index >= 0) {
+    orders.value.splice(index, 1, updated)
+  }
+  if (currentOrder.value?.id === updated.id) {
+    currentOrder.value = updated
+  }
+}
+
+async function openDetail(order) {
+  currentOrder.value = order
+  detailVisible.value = true
+  try {
+    const detail = await getOrderDetail(order.id)
+    replaceOrder(detail || order)
+  } catch (error) {
+    // 列表数据已可展示，详情刷新失败不阻塞
+  }
+}
+
+async function handlePay(order) {
+  try {
+    await ElMessageBox.confirm(
+      `确认模拟支付 ¥${formatMoney(order.payAmount)}？\n模拟支付不会产生真实扣款。`,
+      '模拟支付',
+      { type: 'warning', confirmButtonText: '确认支付', cancelButtonText: '取消' }
+    )
+  } catch (error) {
+    return
+  }
+  paying.value = order.id
+  try {
+    const updated = await payOrder(order.id)
+    replaceOrder(updated)
+    ElMessage.success('支付成功，等待商家接单')
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  } finally {
+    paying.value = 0
+  }
+}
+
+async function handleCancel(order) {
+  try {
+    await ElMessageBox.confirm('取消后库存将回补，确定取消该订单吗？', '取消订单', {
+      type: 'warning',
+      confirmButtonText: '取消订单',
+      cancelButtonText: '再想想'
+    })
+  } catch (error) {
+    return
+  }
+  try {
+    const updated = await cancelOrder(order.id)
+    replaceOrder(updated)
+    ElMessage.success('订单已取消')
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  }
+}
+
+onMounted(loadOrders)
+</script>
+
+<style scoped>
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.page-head h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+.sub {
+  margin: 0;
+  color: #909399;
+  font-size: 13px;
+}
+.hint {
+  margin-bottom: 12px;
+}
+.status-tabs {
+  margin-bottom: 4px;
+}
+.skeleton {
+  padding: 16px;
+  background: #fff;
+  border-radius: 4px;
+}
+.order-card {
+  margin-bottom: 14px;
+}
+.order-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.shop {
+  font-size: 15px;
+  font-weight: 600;
+}
+.time {
+  color: #909399;
+  font-size: 12px;
+}
+.order-body {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.items {
+  flex: 1;
+  min-width: 240px;
+}
+.item-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0;
+  color: #606266;
+  font-size: 13px;
+}
+.item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item-sub {
+  color: #909399;
+  flex-shrink: 0;
+}
+.order-meta {
+  margin-top: 8px;
+  color: #c0c4cc;
+  font-size: 12px;
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.order-side {
+  text-align: right;
+  min-width: 200px;
+}
+.pay {
+  color: #606266;
+  font-size: 13px;
+}
+.pay span {
+  color: #f56c6c;
+  font-size: 18px;
+  font-weight: 600;
+}
+.actions {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.items-table {
+  margin-top: 16px;
+}
+.detail-amounts {
+  margin-top: 16px;
+  padding: 12px 16px;
+  background: #fafafa;
+  border-radius: 8px;
+}
+.line {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: #606266;
+  font-size: 13px;
+}
+.line.total {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed #dcdfe6;
+  color: #303133;
+}
+.detail-actions {
+  margin-top: 20px;
+  display: flex;
+  gap: 12px;
+}
+.wide {
+  flex: 1;
+}
+</style>

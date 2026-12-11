@@ -1,33 +1,310 @@
 <template>
-  <div class="page-container">
-    <h2>AI 点餐助手</h2>
-    <el-card>
-      <el-input
-        v-model="input"
-        type="textarea"
-        :rows="3"
-        placeholder="例如：20 元以内、不要辣、想吃米饭"
-        disabled
-      />
-      <el-alert
-        class="notice"
-        title="AI 推荐 / 对话点餐待接入 /api/ai/recommend、/api/ai/chat"
-        type="info"
-        :closable="false"
-        show-icon
-      />
+  <div class="page-container ai-page">
+    <div class="page-head">
+      <div>
+        <h2>AI 点餐助手</h2>
+        <p class="sub">告诉我预算、口味和想吃的类型，我帮你从在售菜品里挑</p>
+      </div>
+      <el-button link type="primary" @click="resetChat">重新开始</el-button>
+    </div>
+
+    <el-alert v-if="hint" class="hint" :title="hint" type="warning" :closable="false" show-icon />
+
+    <el-card class="chat-card" shadow="never">
+      <div ref="scrollRef" class="messages">
+        <div v-for="(message, index) in messages" :key="index" class="msg" :class="message.role">
+          <div class="avatar">{{ message.role === 'user' ? '我' : 'AI' }}</div>
+          <div class="bubble">
+            <div class="text">{{ message.text }}</div>
+            <div v-if="message.products && message.products.length" class="rec-list">
+              <div v-for="product in message.products" :key="product.id" class="rec">
+                <div class="rec-main">
+                  <div class="rec-name">
+                    {{ product.name }}
+                    <span v-if="product.shopName" class="rec-shop">{{ product.shopName }}</span>
+                  </div>
+                  <div class="rec-desc">{{ product.reason || product.description || '推荐菜品' }}</div>
+                </div>
+                <div class="rec-right">
+                  <span class="rec-price">¥{{ formatMoney(product.price) }}</span>
+                  <el-button
+                    size="small"
+                    type="primary"
+                    plain
+                    :loading="addingId === product.id"
+                    @click="addToCart(product)"
+                  >
+                    加入购物车
+                  </el-button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="sending" class="msg assistant">
+          <div class="avatar">AI</div>
+          <div class="bubble typing">正在为你挑选...</div>
+        </div>
+      </div>
+
+      <div class="quick">
+        <el-tag
+          v-for="prompt in quickPrompts"
+          :key="prompt"
+          class="quick-tag"
+          effect="plain"
+          @click="send(prompt)"
+        >
+          {{ prompt }}
+        </el-tag>
+      </div>
+
+      <div class="input-area">
+        <el-input
+          v-model="input"
+          type="textarea"
+          :rows="2"
+          resize="none"
+          maxlength="200"
+          placeholder="例如：20 元以内，不要辣，想吃米饭"
+          @keydown.enter.exact.prevent="send()"
+        />
+        <el-button type="primary" :loading="sending" :disabled="!input.trim()" @click="send()">
+          发送
+        </el-button>
+      </div>
     </el-card>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { chat } from '@/api/ai'
+import { addCartItem } from '@/api/cart'
+import { apiStatus } from '@/api/mock'
+import { isDemoMode } from '@/utils/demo'
+import { formatMoney } from '@/utils/format'
 
+const GREETING =
+  '你好，我是 AI 点餐助手。可以告诉我预算（如“20 元以内”）、口味（“不要辣”“清淡”），或者直接说想吃什么，我会从在售菜品里帮你挑。'
+
+const messages = ref([{ role: 'assistant', text: GREETING, products: [] }])
 const input = ref('')
+const sending = ref(false)
+const addingId = ref(0)
+const scrollRef = ref(null)
+
+const quickPrompts = ['20 元以内', '不要辣，想吃米饭', '来一份轻食沙拉', '推荐点饮品']
+
+const hint = computed(() => {
+  if (isDemoMode()) return '演示模式：未调用 AI 接口，当前使用本地规则推荐'
+  if (apiStatus.degraded) return `AI 服务暂不可用（${apiStatus.reason}），已降级为本地规则推荐`
+  return ''
+})
+
+function scrollToBottom() {
+  nextTick(() => {
+    if (scrollRef.value) {
+      scrollRef.value.scrollTop = scrollRef.value.scrollHeight
+    }
+  })
+}
+
+function normalizeProducts(result) {
+  const list = result?.products || result?.recommendations || []
+  if (!Array.isArray(list)) return []
+  return list
+    .map((item) => ({
+      id: item.id ?? item.productId,
+      name: item.name || item.productName || '推荐菜品',
+      price: item.price,
+      shopName: item.shopName || '',
+      description: item.description || '',
+      reason: item.reason || ''
+    }))
+    .filter((item) => item.id)
+}
+
+async function send(preset) {
+  const content = (typeof preset === 'string' ? preset : input.value).trim()
+  if (!content || sending.value) return
+
+  messages.value.push({ role: 'user', text: content })
+  input.value = ''
+  sending.value = true
+  scrollToBottom()
+
+  try {
+    const result = await chat({ message: content })
+    const reply =
+      result?.reply || result?.message || '我按你的要求挑了几样，看看合不合胃口。'
+    messages.value.push({ role: 'assistant', text: reply, products: normalizeProducts(result) })
+  } catch (error) {
+    messages.value.push({
+      role: 'assistant',
+      text: '抱歉，这次没能帮你挑到合适的菜，换个说法再试试？'
+    })
+  } finally {
+    sending.value = false
+    scrollToBottom()
+  }
+}
+
+async function addToCart(product) {
+  if (!product?.id) return
+  addingId.value = product.id
+  try {
+    await addCartItem({ productId: product.id, quantity: 1 })
+    ElMessage.success(`已加入购物车：${product.name}`)
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  } finally {
+    addingId.value = 0
+  }
+}
+
+function resetChat() {
+  messages.value = [{ role: 'assistant', text: GREETING, products: [] }]
+  input.value = ''
+}
 </script>
 
 <style scoped>
-.notice {
-  margin-top: 16px;
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.page-head h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+.sub {
+  margin: 0;
+  color: #909399;
+  font-size: 13px;
+}
+.hint {
+  margin-bottom: 12px;
+}
+.chat-card :deep(.el-card__body) {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 260px);
+  min-height: 420px;
+  padding: 0;
+}
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+  background: #fafbfc;
+}
+.msg {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.msg.user {
+  flex-direction: row-reverse;
+}
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #409eff;
+  color: #fff;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.msg.user .avatar {
+  background: #67c23a;
+}
+.bubble {
+  max-width: 76%;
+  padding: 10px 14px;
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.msg.user .bubble {
+  background: #ecf5ff;
+  border-color: #d9ecff;
+}
+.msg.assistant .bubble.typing {
+  color: #909399;
+}
+.text {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.rec-list {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rec {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  background: #fafafa;
+  border-radius: 8px;
+}
+.rec-main {
+  min-width: 0;
+}
+.rec-name {
+  font-weight: 600;
+  font-size: 13px;
+}
+.rec-shop {
+  margin-left: 6px;
+  color: #909399;
+  font-size: 12px;
+  font-weight: 400;
+}
+.rec-desc {
+  margin-top: 2px;
+  color: #909399;
+  font-size: 12px;
+}
+.rec-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.rec-price {
+  color: #f56c6c;
+  font-weight: 600;
+}
+.quick {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 20px 0;
+}
+.quick-tag {
+  cursor: pointer;
+}
+.input-area {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  padding: 12px 20px 16px;
+}
+.input-area .el-textarea {
+  flex: 1;
 }
 </style>

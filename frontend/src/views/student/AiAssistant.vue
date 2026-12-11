@@ -95,12 +95,19 @@ const input = ref('')
 const sending = ref(false)
 const addingId = ref(0)
 const scrollRef = ref(null)
+const sessionId = ref(genSessionId())
+const llmAvailable = ref(null)
+
+function genSessionId() {
+  return crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
 
 const quickPrompts = ['20 元以内', '不要辣，想吃米饭', '来一份轻食沙拉', '推荐点饮品']
 
 const hint = computed(() => {
   if (isDemoMode()) return '演示模式：未调用 AI 接口，当前使用本地规则推荐'
   if (apiStatus.degraded) return `AI 服务暂不可用（${apiStatus.reason}），已降级为本地规则推荐`
+  if (llmAvailable.value === false) return '未配置大模型，当前为本地规则模式，多轮上下文理解有限'
   return ''
 })
 
@@ -137,7 +144,8 @@ async function send(preset) {
   scrollToBottom()
 
   try {
-    const result = await chat({ message: content })
+    const result = await chat({ message: content, sessionId: sessionId.value })
+    llmAvailable.value = result?.llmAvailable ?? null
     const reply =
       result?.reply || result?.message || '我按你的要求挑了几样，看看合不合胃口。'
     messages.value.push({ role: 'assistant', text: reply, products: normalizeProducts(result) })
@@ -168,6 +176,7 @@ async function addToCart(product) {
 function resetChat() {
   messages.value = [{ role: 'assistant', text: GREETING, products: [] }]
   input.value = ''
+  sessionId.value = genSessionId()
 }
 </script>
 

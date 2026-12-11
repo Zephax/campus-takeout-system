@@ -87,6 +87,8 @@
 
 AI 接口为「规则解析条件 + 查库打分」实现：未配置 `AI_API_KEY` 时返回 `source=RULE` 的本地推荐，模型可用时叠加 LLM 润色（`source=LLM`），任何失败自动降级，接口始终返回 200。
 
+`/api/ai/chat` 支持多轮对话：请求带相同 `sessionId` 会携带最近的历史上下文（指代消解/条件继承），不传则按单轮处理。
+
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | POST | /api/ai/recommend | 智能推荐（支持预算/口味/品类结构化条件） |
@@ -95,10 +97,10 @@ AI 接口为「规则解析条件 + 查库打分」实现：未配置 `AI_API_KE
 
 #### POST /api/ai/chat
 
-请求（`message` 必填，最多 200 字；`shopId` 可选限定店铺；`limit` 1–5，默认 3）：
+请求（`message` 必填，最多 200 字；`sessionId` 可选，多轮会话标识；`shopId` 可选限定店铺；`limit` 1–5，默认 3）：
 
 ```json
-{ "message": "20 元以内，不要辣，想吃米饭" }
+{ "message": "20 元以内，不要辣，想吃米饭", "sessionId": "s-20261211-abcd" }
 ```
 
 响应：
@@ -110,6 +112,9 @@ AI 接口为「规则解析条件 + 查库打分」实现：未配置 `AI_API_KE
   "data": {
     "reply": "按你的要求挑了 香菇滑鸡饭、蛋炒饭。都在售且有库存，可以直接加入购物车。",
     "source": "RULE",
+    "intentSource": "RULE",
+    "llmAvailable": false,
+    "sessionId": "s-20261211-abcd",
     "relaxed": false,
     "intent": {
       "rawText": "20 元以内，不要辣，想吃米饭",

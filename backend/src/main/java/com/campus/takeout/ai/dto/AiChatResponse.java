@@ -24,6 +24,12 @@ public class AiChatResponse {
     /** 意图解析来源：RULE / LLM */
     private String intentSource;
 
+    /** 会话标识回显，便于前端调试 */
+    private String sessionId;
+
     /** 是否放宽了预算等硬条件 */
     private boolean relaxed;
+
+    /** 后端是否配置了大模型（false 时前端可提示多轮理解有限） */
+    private boolean llmAvailable;
 }

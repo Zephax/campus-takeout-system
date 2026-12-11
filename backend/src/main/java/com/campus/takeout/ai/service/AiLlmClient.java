@@ -72,15 +72,15 @@ public class AiLlmClient {
     }
 
     /**
-     * 让大模型把用户自然语言提取成结构化点餐条件。
+     * 让大模型结合对话历史，把用户"这一轮"的自然语言提取成结构化点餐条件。
      * 返回 null 表示不可用或调用失败，调用方应回退规则解析。
      */
-    public AiIntent extractIntent(String message) {
+    public AiIntent extractIntent(String message, List<ChatTurn> history) {
         if (!available()) {
             return null;
         }
         try {
-            String content = request(intentSystemPrompt(), buildIntentUserPrompt(message), 0.0);
+            String content = request(intentSystemPrompt(), buildIntentUserPrompt(message, history), 0.0);
             return parseIntent(content);
         } catch (Exception e) {
             log.warn("AI 意图抽取失败，已降级为规则解析：{}", e.getMessage());
@@ -88,14 +88,22 @@ public class AiLlmClient {
         }
     }
 
-    private String buildIntentUserPrompt(String message) {
-        return "用户的话：" + message;
+    private String buildIntentUserPrompt(String message, List<ChatTurn> history) throws JsonProcessingException {
+        if (history == null || history.isEmpty()) {
+            return "用户的话：" + message;
+        }
+        return "对话历史（JSON）：" + objectMapper.writeValueAsString(history)
+                + "\n本轮用户的话：" + message;
     }
 
     /** 抽取提示词：白名单动态来自 IntentVocabulary，与校验同源 */
     private String intentSystemPrompt() {
         return """
-                你是校园外卖点餐意图提取器。把用户的话提取成点餐条件，只输出严格 JSON，不要 markdown，不要解释。
+                你是校园外卖点餐意图提取器。结合对话历史，把用户"这一轮"的需求提取成点餐条件，只输出严格 JSON，不要 markdown，不要解释。
+                对话历史可能为空；有历史时：
+                1. 指代消解：理解"再换一个""清淡点的"这类省略上一轮内容的表达；
+                2. 条件继承：本轮没提的条件保留历史里的，本轮明确改变的覆盖；
+                3. 话题切换：本轮是全新需求时忽略历史重新提取。
                 字段：
                 - budget：预算上限，数字或 null
                 - avoidSpicy：是否要求不辣，true/false
@@ -266,6 +274,10 @@ public class AiLlmClient {
 
     /** 文案生成入参，避免 AiLlmClient 依赖 Web 层 DTO */
     public record AiDescriptionRequestLike(String name, String categoryName, String keywords) {
+    }
+
+    /** 单轮对话记录，用于多轮上下文注入 */
+    public record ChatTurn(String role, String content) {
     }
 
 }

@@ -16,6 +16,10 @@ public class AiChatRequest {
     @Size(max = 200, message = "消息最多 200 字")
     private String message;
 
+    /** 可选：会话标识，用于多轮对话；为空则按单轮处理 */
+    @Size(max = 64, message = "会话标识最多 64 字")
+    private String sessionId;
+
     /** 可选：只在指定店铺内筛选 */
     private Long shopId;
 

@@ -29,4 +29,7 @@ public class AiChatResponse {
 
     /** 是否放宽了预算等硬条件 */
     private boolean relaxed;
+
+    /** 后端是否配置了大模型（false 时前端可提示多轮理解有限） */
+    private boolean llmAvailable;
 }

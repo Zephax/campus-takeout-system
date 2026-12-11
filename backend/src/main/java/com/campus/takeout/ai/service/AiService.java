@@ -107,12 +107,12 @@ public class AiService {
     /** 意图解析三段式：规则优先（快路径）→ LLM 抽取 → 规则兜底；有多轮上下文时优先走 LLM */
     private Resolved resolveIntent(String message, List<AiLlmClient.ChatTurn> history) {
         String mode = properties.getIntentMode() == null ? "RULE_FIRST" : properties.getIntentMode().trim();
-        AiIntent rule = intentParser.parse(message);
+        boolean hasContext = history != null && !history.isEmpty();
+        // 有上下文时给规则解析做简单继承，作为 LLM 失败/无 key 时的兜底
+        AiIntent rule = hasContext ? parseRuleWithInheritance(message, history) : intentParser.parse(message);
         if ("RULE_ONLY".equalsIgnoreCase(mode)) {
             return new Resolved(rule, "RULE");
         }
-        boolean hasContext = history != null && !history.isEmpty();
-        // 单轮且规则命中时走快路径；多轮需要 LLM 做指代消解，跳过快路径
         if (!hasContext && "RULE_FIRST".equalsIgnoreCase(mode) && !rule.isEmpty()) {
             return new Resolved(rule, "RULE");
         }
@@ -121,6 +121,21 @@ public class AiService {
             return new Resolved(llm.get(), "LLM");
         }
         return new Resolved(rule, "RULE");
+    }
+
+    /** 规则模式的简单继承：把最近一条用户历史的条件并入本轮，弥补无 LLM 时的指代缺失 */
+    private AiIntent parseRuleWithInheritance(String message, List<AiLlmClient.ChatTurn> history) {
+        AiIntent current = intentParser.parse(message);
+        if (history == null || history.isEmpty()) {
+            return current;
+        }
+        for (int i = history.size() - 1; i >= 0; i--) {
+            AiLlmClient.ChatTurn turn = history.get(i);
+            if ("user".equals(turn.role())) {
+                return intentParser.merge(current, intentParser.parse(turn.content()));
+            }
+        }
+        return current;
     }
 
     private record Resolved(AiIntent intent, String source) {
@@ -177,6 +192,7 @@ public class AiService {
         response.setProducts(products);
         response.setSource(source);
         response.setRelaxed(relaxed);
+        response.setLlmAvailable(llmClient.available());
         return response;
     }
 

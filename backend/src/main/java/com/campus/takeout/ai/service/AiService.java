@@ -48,8 +48,6 @@ public class AiService {
     private static final int MAX_LIMIT = 5;
     /** 一次最多取 200 条在售菜品参与打分，避免全表扫描与内存放大 */
     private static final int MAX_CANDIDATE_POOL = 200;
-    /** 多轮对话最多携带的历史条数（约 3 轮），控制 token 成本 */
-    private static final int MAX_HISTORY = 6;
 
     private final ProductMapper productMapper;
     private final CategoryMapper categoryMapper;
@@ -240,7 +238,7 @@ public class AiService {
                 .eq(AiChatLog::getUserId, userId)
                 .eq(AiChatLog::getSessionId, sessionId)
                 .orderByDesc(AiChatLog::getId)
-                .last("LIMIT " + MAX_HISTORY);
+                .last("LIMIT " + properties.getHistorySize());
         List<AiChatLog> logs = chatLogMapper.selectList(wrapper);
         List<AiLlmClient.ChatTurn> history = new ArrayList<>(logs.size());
         for (int i = logs.size() - 1; i >= 0; i--) {

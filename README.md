@@ -136,6 +136,9 @@ AI 相关配置全部通过环境变量注入，仓库内不含任何密钥：
 | `AI_BASE_URL` | OpenAI 兼容接口地址 | `https://api.openai.com/v1` |
 | `AI_MODEL` | 模型名 | `gpt-4o-mini` |
 | `AI_TIMEOUT` | 调用超时 | `5s` |
+| `AI_INTENT_MODE` | 意图解析模式：`RULE_ONLY` / `RULE_FIRST` / `LLM_FIRST` | `RULE_FIRST` |
+| `AI_HISTORY_SIZE` | 多轮对话最多携带的历史条数 | `6` |
+| `AI_HISTORY_RETENTION_DAYS` | 对话日志保留天数，`<=0` 不清理 | `30` |
 
 大模型调用失败或未配置时自动降级为规则筛选结果，不会阻断点餐流程。
 

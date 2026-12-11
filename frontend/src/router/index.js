@@ -14,16 +14,16 @@ const routes = [
     component: () => import('@/layouts/BasicLayout.vue'),
     redirect: '/student/home',
     children: [
-      { path: 'student/home', name: 'StudentHome', component: () => import('@/views/student/Home.vue'), meta: { title: '店铺列表' } },
-      { path: 'student/shop/:id', name: 'ShopDetail', component: () => import('@/views/student/ShopDetail.vue'), meta: { title: '店铺详情' } },
-      { path: 'student/cart', name: 'Cart', component: () => import('@/views/student/Cart.vue'), meta: { title: '购物车' } },
-      { path: 'student/orders', name: 'Orders', component: () => import('@/views/student/Orders.vue'), meta: { title: '我的订单' } },
-      { path: 'student/ai', name: 'AiAssistant', component: () => import('@/views/student/AiAssistant.vue'), meta: { title: 'AI 点餐助手' } },
-      { path: 'merchant/home', name: 'MerchantHome', component: () => import('@/views/merchant/Home.vue'), meta: { title: '商家首页' } },
-      { path: 'merchant/products', name: 'MerchantProducts', component: () => import('@/views/merchant/Products.vue'), meta: { title: '菜品管理' } },
-      { path: 'merchant/orders', name: 'MerchantOrders', component: () => import('@/views/merchant/Orders.vue'), meta: { title: '订单管理' } },
-      { path: 'admin/users', name: 'AdminUsers', component: () => import('@/views/admin/Users.vue'), meta: { title: '用户管理' } },
-      { path: 'admin/merchants', name: 'AdminMerchants', component: () => import('@/views/admin/Merchants.vue'), meta: { title: '商家管理' } }
+      { path: 'student/home', name: 'StudentHome', component: () => import('@/views/student/Home.vue'), meta: { title: '店铺列表', roles: ['STUDENT'] } },
+      { path: 'student/shop/:id', name: 'ShopDetail', component: () => import('@/views/student/ShopDetail.vue'), meta: { title: '店铺详情', roles: ['STUDENT'] } },
+      { path: 'student/cart', name: 'Cart', component: () => import('@/views/student/Cart.vue'), meta: { title: '购物车', roles: ['STUDENT'] } },
+      { path: 'student/orders', name: 'Orders', component: () => import('@/views/student/Orders.vue'), meta: { title: '我的订单', roles: ['STUDENT'] } },
+      { path: 'student/ai', name: 'AiAssistant', component: () => import('@/views/student/AiAssistant.vue'), meta: { title: 'AI 点餐助手', roles: ['STUDENT'] } },
+      { path: 'merchant/home', name: 'MerchantHome', component: () => import('@/views/merchant/Home.vue'), meta: { title: '商家首页', roles: ['MERCHANT'] } },
+      { path: 'merchant/products', name: 'MerchantProducts', component: () => import('@/views/merchant/Products.vue'), meta: { title: '菜品管理', roles: ['MERCHANT'] } },
+      { path: 'merchant/orders', name: 'MerchantOrders', component: () => import('@/views/merchant/Orders.vue'), meta: { title: '订单管理', roles: ['MERCHANT'] } },
+      { path: 'admin/users', name: 'AdminUsers', component: () => import('@/views/admin/Users.vue'), meta: { title: '用户管理', roles: ['ADMIN'] } },
+      { path: 'admin/merchants', name: 'AdminMerchants', component: () => import('@/views/admin/Merchants.vue'), meta: { title: '商家管理', roles: ['ADMIN'] } }
     ]
   },
   { path: '/:pathMatch(.*)*', redirect: '/student/home' }
@@ -40,8 +40,12 @@ router.beforeEach((to) => {
   document.title = to.meta.title ? `${to.meta.title} · 校园外卖` : '校园外卖点餐系统'
   if (to.meta.public) return true
   const userStore = useUserStore()
-  if (!userStore.token) {
+  if (!userStore.token || !userStore.role) {
     return { path: '/login', query: { redirect: to.fullPath } }
+  }
+  // 角色越权访问：跳回当前角色自己的首页，避免跨端查看
+  if (to.meta.roles && !to.meta.roles.includes(userStore.role)) {
+    return { path: userStore.homePath }
   }
   return true
 })

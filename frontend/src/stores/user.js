@@ -7,7 +7,13 @@ export const useUserStore = defineStore('user', {
     userInfo: JSON.parse(localStorage.getItem('userInfo') || 'null')
   }),
   getters: {
-    isLogin: (state) => !!state.token
+    isLogin: (state) => !!state.token,
+    role: (state) => state.userInfo?.role || '',
+    homePath: (state) => {
+      if (state.userInfo?.role === 'MERCHANT') return '/merchant/home'
+      if (state.userInfo?.role === 'ADMIN') return '/admin/users'
+      return '/student/home'
+    }
   },
   actions: {
     setToken(token) {

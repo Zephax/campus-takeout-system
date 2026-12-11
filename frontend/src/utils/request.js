@@ -19,8 +19,14 @@ request.interceptors.response.use(
   (response) => {
     const res = response.data
     if (res.code !== 200) {
-      ElMessage.error(res.message || '请求失败')
-      return Promise.reject(new Error(res.message || 'Error'))
+      // 业务错误打标：调用方据此区分“后端明确拒绝”和“接口不可用需降级”
+      const error = new Error(res.message || 'Error')
+      error.code = res.code
+      error.isBusiness = true
+      if (!response.config?.silent) {
+        ElMessage.error(res.message || '请求失败')
+      }
+      return Promise.reject(error)
     }
     return res.data
   },
@@ -32,7 +38,7 @@ request.interceptors.response.use(
       if (window.location.pathname !== '/login') {
         window.location.href = '/login'
       }
-    } else {
+    } else if (!error.config?.silent) {
       ElMessage.error(error.response?.data?.message || error.message || '网络错误')
     }
     return Promise.reject(error)

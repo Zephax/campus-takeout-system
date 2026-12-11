@@ -58,7 +58,7 @@ const rules = {
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
 }
 
-const redirect = () => route.query.redirect || '/student/home'
+const redirect = () => route.query.redirect || userStore.homePath
 
 async function handleLogin() {
   if (!formRef.value) return

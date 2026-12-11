@@ -3,7 +3,7 @@
     <el-aside width="220px" class="aside">
       <div class="logo">校园外卖</div>
       <el-menu :default-active="activeMenu" router class="menu">
-        <el-sub-menu index="student">
+        <el-sub-menu v-if="userStore.role === 'STUDENT'" index="student">
           <template #title>
             <el-icon><Shop /></el-icon><span>学生端</span>
           </template>
@@ -12,7 +12,7 @@
           <el-menu-item index="/student/orders">我的订单</el-menu-item>
           <el-menu-item index="/student/ai">AI 点餐助手</el-menu-item>
         </el-sub-menu>
-        <el-sub-menu index="merchant">
+        <el-sub-menu v-if="userStore.role === 'MERCHANT'" index="merchant">
           <template #title>
             <el-icon><Food /></el-icon><span>商家端</span>
           </template>
@@ -20,7 +20,7 @@
           <el-menu-item index="/merchant/products">菜品管理</el-menu-item>
           <el-menu-item index="/merchant/orders">订单管理</el-menu-item>
         </el-sub-menu>
-        <el-sub-menu index="admin">
+        <el-sub-menu v-if="userStore.role === 'ADMIN'" index="admin">
           <template #title>
             <el-icon><Setting /></el-icon><span>管理员端</span>
           </template>

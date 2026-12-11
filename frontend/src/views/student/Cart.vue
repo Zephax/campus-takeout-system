@@ -139,21 +139,22 @@
     </template>
 
     <el-dialog v-model="confirmVisible" title="确认订单" width="440px">
-      <el-descriptions v-if="confirmCart" :column="1" border size="small">
-        <el-descriptions-item label="店铺">{{ confirmCart.shopName }}</el-descriptions-item>
+      <!-- 使用下单前的快照渲染，避免提交后购物车刷新导致弹框闪空数据 -->
+      <el-descriptions v-if="confirmSnapshot" :column="1" border size="small">
+        <el-descriptions-item label="店铺">{{ confirmSnapshot.shopName }}</el-descriptions-item>
         <el-descriptions-item label="商品金额">
-          ¥{{ formatMoney(confirmCart.totalAmount) }}
+          ¥{{ formatMoney(confirmSnapshot.totalAmount) }}
         </el-descriptions-item>
         <el-descriptions-item label="配送方式">
-          {{ DELIVERY_TYPE_TEXT[confirmCheckout.deliveryType] || '-' }}
+          {{ DELIVERY_TYPE_TEXT[confirmSnapshot.deliveryType] || '-' }}
         </el-descriptions-item>
-        <el-descriptions-item v-if="confirmCheckout.deliveryType === 'DELIVERY'" label="配送地址">
-          {{ confirmCheckout.address }}
+        <el-descriptions-item v-if="confirmSnapshot.deliveryType === 'DELIVERY'" label="配送地址">
+          {{ confirmSnapshot.address }}
         </el-descriptions-item>
-        <el-descriptions-item v-if="confirmCheckout.remark" label="备注">
-          {{ confirmCheckout.remark }}
+        <el-descriptions-item v-if="confirmSnapshot.remark" label="备注">
+          {{ confirmSnapshot.remark }}
         </el-descriptions-item>
-        <el-descriptions-item label="配送费">¥{{ formatMoney(confirmFee) }}</el-descriptions-item>
+        <el-descriptions-item label="配送费">¥{{ formatMoney(confirmSnapshot.deliveryFee) }}</el-descriptions-item>
         <el-descriptions-item label="应付金额">
           <span class="pay">¥{{ formatMoney(confirmPay) }}</span>
         </el-descriptions-item>
@@ -168,7 +169,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { deleteCartItem, getCart, updateCartItem } from '@/api/cart'
@@ -186,7 +187,7 @@ const loading = ref(true)
 const saving = reactive({})
 const submitting = ref('')
 const confirmVisible = ref(false)
-const confirmCart = ref(null)
+const confirmSnapshot = ref(null)
 
 const highlightShopId = computed(() => route.query.shopId || '')
 
@@ -196,14 +197,12 @@ const hint = computed(() => {
   return ''
 })
 
-const confirmCheckout = computed(() => {
-  if (!confirmCart.value) return { deliveryType: '', address: '', remark: '' }
-  return checkouts.value[confirmCart.value.cartId] || { deliveryType: '', address: '', remark: '' }
+const confirmPay = computed(() => {
+  if (!confirmSnapshot.value) return 0
+  return round2(
+    Number(confirmSnapshot.value.totalAmount || 0) + Number(confirmSnapshot.value.deliveryFee || 0)
+  )
 })
-const confirmFee = computed(() => (confirmCart.value ? deliveryFeeOf(confirmCart.value) : 0))
-const confirmPay = computed(() =>
-  confirmCart.value ? round2(Number(confirmCart.value.totalAmount || 0) + confirmFee.value) : 0
-)
 
 const round2 = (value) => Math.round(Number(value || 0) * 100) / 100
 
@@ -326,36 +325,52 @@ function openConfirm(cart) {
     }
     return
   }
-  confirmCart.value = cart
+  const checkout = checkouts.value[cart.cartId]
+  confirmSnapshot.value = {
+    cartId: cart.cartId,
+    shopId: cart.shopId,
+    shopName: cart.shopName,
+    totalAmount: Number(cart.totalAmount || 0),
+    deliveryType: checkout.deliveryType,
+    address: checkout.address || '',
+    remark: checkout.remark || '',
+    deliveryFee: deliveryFeeOf(cart)
+  }
   confirmVisible.value = true
 }
 
 async function submitOrder() {
-  const cart = confirmCart.value
-  if (!cart) return
-  const checkout = checkouts.value[cart.cartId]
-  if (!checkout) return
+  const snapshot = confirmSnapshot.value
+  if (!snapshot || submitting.value) return
 
-  submitting.value = cart.cartId
+  submitting.value = snapshot.cartId
   try {
     const order = await createOrder({
-      shopId: cart.shopId,
-      deliveryType: checkout.deliveryType,
-      address: checkout.deliveryType === 'DELIVERY' ? checkout.address.trim() : undefined,
-      remark: checkout.remark.trim() || undefined
+      shopId: snapshot.shopId,
+      deliveryType: snapshot.deliveryType,
+      address: snapshot.deliveryType === 'DELIVERY' ? snapshot.address.trim() : undefined,
+      remark: snapshot.remark.trim() || undefined
     })
     confirmVisible.value = false
     ElMessage.success(`下单成功，订单号 ${order.orderNo}`)
     await loadCarts()
+    let goPay = false
     try {
       await ElMessageBox.confirm(
         `订单应付 ¥${formatMoney(order.payAmount)}，是否现在去完成模拟支付？`,
         '订单已创建',
         { confirmButtonText: '去支付', cancelButtonText: '稍后支付', type: 'success' }
       )
-      router.push({ path: '/student/orders', query: { status: 'PENDING_PAYMENT' } })
+      goPay = true
     } catch (error) {
       // 用户选择稍后支付，停留在购物车即可
+    } finally {
+      // 跳转前显式关闭弹框，避免遮罩残留到订单页挡住点击
+      ElMessageBox.close()
+    }
+    if (goPay) {
+      await nextTick()
+      router.push({ path: '/student/orders', query: { status: 'PENDING_PAYMENT' } })
     }
   } catch (error) {
     // 错误提示已由 request.js / mock 层给出

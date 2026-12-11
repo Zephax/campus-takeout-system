@@ -39,6 +39,7 @@ campus:
     api-key: ${AI_API_KEY:}
     model: ${AI_MODEL:gpt-4o-mini}
     timeout: ${AI_TIMEOUT:5s}
+    intent-mode: ${AI_INTENT_MODE:RULE_FIRST}
 
 # Knife4j 接口文档：http://localhost:8080/api/doc.html
 knife4j:

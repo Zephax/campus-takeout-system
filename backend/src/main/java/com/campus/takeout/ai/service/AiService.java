@@ -1,6 +1,7 @@
 package com.campus.takeout.ai.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.campus.takeout.ai.config.AiProperties;
 import com.campus.takeout.ai.dto.AiChatRequest;
 import com.campus.takeout.ai.dto.AiChatResponse;
 import com.campus.takeout.ai.dto.AiDescriptionRequest;
@@ -24,12 +25,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
- * AI 点餐编排：规则解析条件 → 查 product 表 → 打分排序 → 组织话术。
+ * AI 点餐编排：意图解析（规则/LLM）→ 查 product 表 → 打分排序 → 组织话术。
  * <p>
- * 查库与筛选 100% 由本地规则完成；大模型只在候选确定后润色 reply/reason。
+ * 查库与筛选 100% 由本地规则完成；大模型只负责意图抽取与候选确定后的润色。
  * 未配置 AI_API_KEY、超时、模型返回异常都自动回退规则文案，接口始终返回 200，
  * 保证 AI 故障不会阻断点餐。
  */
@@ -46,25 +48,33 @@ public class AiService {
     private final ShopMapper shopMapper;
     private final AiIntentParser intentParser;
     private final AiLlmClient llmClient;
+    private final LlmIntentExtractor llmIntentExtractor;
+    private final AiProperties properties;
 
     public AiService(ProductMapper productMapper, CategoryMapper categoryMapper, ShopMapper shopMapper,
-                     AiIntentParser intentParser, AiLlmClient llmClient) {
+                     AiIntentParser intentParser, AiLlmClient llmClient,
+                     LlmIntentExtractor llmIntentExtractor, AiProperties properties) {
         this.productMapper = productMapper;
         this.categoryMapper = categoryMapper;
         this.shopMapper = shopMapper;
         this.intentParser = intentParser;
         this.llmClient = llmClient;
+        this.llmIntentExtractor = llmIntentExtractor;
+        this.properties = properties;
     }
 
-    /** 对话点餐：自然语言 → 规则条件 → 候选菜品 */
+    /** 对话点餐：自然语言 → 意图解析（规则/LLM）→ 候选菜品 */
     public AiChatResponse chat(AiChatRequest request) {
-        AiIntent intent = intentParser.parse(request.getMessage());
-        return recommend(intent, request.getShopId(), request.getLimit());
+        Resolved resolved = resolveIntent(request.getMessage());
+        AiChatResponse response = recommend(resolved.intent(), request.getShopId(), request.getLimit());
+        response.setIntentSource(resolved.source());
+        return response;
     }
 
     /** 结构化推荐：预算 / 口味 / 品类可直接传，也可只依赖 message */
     public AiChatResponse recommend(AiRecommendRequest request) {
-        AiIntent intent = intentParser.parse(request.getMessage());
+        Resolved resolved = resolveIntent(request.getMessage());
+        AiIntent intent = resolved.intent();
         if (request.getBudget() != null) {
             intent.setBudget(request.getBudget());
         }
@@ -75,7 +85,29 @@ public class AiService {
                 && !intent.getCategories().contains(request.getCategory().trim())) {
             intent.getCategories().add(request.getCategory().trim());
         }
-        return recommend(intent, request.getShopId(), request.getLimit());
+        AiChatResponse response = recommend(intent, request.getShopId(), request.getLimit());
+        response.setIntentSource(resolved.source());
+        return response;
+    }
+
+    /** 意图解析三段式：规则优先（快路径）→ LLM 抽取 → 规则兜底 */
+    private Resolved resolveIntent(String message) {
+        String mode = properties.getIntentMode() == null ? "RULE_FIRST" : properties.getIntentMode().trim();
+        AiIntent rule = intentParser.parse(message);
+        if ("RULE_ONLY".equalsIgnoreCase(mode)) {
+            return new Resolved(rule, "RULE");
+        }
+        if ("RULE_FIRST".equalsIgnoreCase(mode) && !rule.isEmpty()) {
+            return new Resolved(rule, "RULE");
+        }
+        Optional<AiIntent> llm = llmIntentExtractor.extract(message);
+        if (llm.isPresent()) {
+            return new Resolved(llm.get(), "LLM");
+        }
+        return new Resolved(rule, "RULE");
+    }
+
+    private record Resolved(AiIntent intent, String source) {
     }
 
     private AiChatResponse recommend(AiIntent intent, Long shopId, Integer limit) {

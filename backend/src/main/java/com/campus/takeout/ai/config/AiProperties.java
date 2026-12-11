@@ -28,4 +28,7 @@ public class AiProperties {
 
     /** 远程调用超时；超时或异常一律降级为规则结果，不阻断点餐 */
     private Duration timeout = Duration.ofSeconds(5);
+
+    /** 意图解析模式：RULE_ONLY 纯规则 / RULE_FIRST 规则优先（默认）/ LLM_FIRST 大模型优先 */
+    private String intentMode = "RULE_FIRST";
 }

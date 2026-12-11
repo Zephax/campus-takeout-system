@@ -2,8 +2,9 @@ import request from '@/utils/request'
 import { withFallback, mockRecommend, mockChat, mockGenerateDescription } from './mock'
 
 /**
- * AI 接口。后端 /api/ai/* 尚未实现（ai 包只有 .gitkeep），
- * 相关请求静默失败并降级为本地规则推荐，避免每个问题弹一次系统错误。
+ * AI 接口。后端已实现 /api/ai/*（规则解析 + 可选 LLM 润色）。
+ * 仍保留 withFallback：后端不可用或未配置 AI_API_KEY 时降级为本地规则推荐，
+ * 避免每个问题弹一次系统错误。
  */
 export const recommend = (data) =>
   withFallback(

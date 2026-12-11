@@ -85,11 +85,97 @@
 
 ### AI
 
+AI 接口为「规则解析条件 + 查库打分」实现：未配置 `AI_API_KEY` 时返回 `source=RULE` 的本地推荐，模型可用时叠加 LLM 润色（`source=LLM`），任何失败自动降级，接口始终返回 200。
+
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | /api/ai/recommend | 智能推荐 |
-| POST | /api/ai/chat | 对话点餐 |
-| POST | /api/ai/generate-description | 生成菜品介绍 |
+| POST | /api/ai/recommend | 智能推荐（支持预算/口味/品类结构化条件） |
+| POST | /api/ai/chat | 对话点餐（一句话解析条件并返回候选） |
+| POST | /api/ai/generate-description | 生成菜品介绍（无模型时用模板兜底） |
+
+#### POST /api/ai/chat
+
+请求（`message` 必填，最多 200 字；`shopId` 可选限定店铺；`limit` 1–5，默认 3）：
+
+```json
+{ "message": "20 元以内，不要辣，想吃米饭" }
+```
+
+响应：
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "reply": "按你的要求挑了 香菇滑鸡饭、蛋炒饭。都在售且有库存，可以直接加入购物车。",
+    "source": "RULE",
+    "relaxed": false,
+    "intent": {
+      "rawText": "20 元以内，不要辣，想吃米饭",
+      "budget": 20,
+      "avoidSpicy": true,
+      "flavors": [],
+      "categories": ["饭"]
+    },
+    "products": [
+      {
+        "id": 6,
+        "name": "香菇滑鸡饭",
+        "price": 14.00,
+        "description": "香菇滑鸡，米饭松软，咸鲜入味",
+        "image": null,
+        "shopId": 1,
+        "shopName": "一食堂·家常菜",
+        "categoryName": "主食",
+        "reason": "¥14，预算内，不辣，符合饭偏好，销量 320 份"
+      },
+      {
+        "id": 1,
+        "name": "蛋炒饭",
+        "price": 12.00,
+        "description": "粒粒分明，鸡蛋香浓郁",
+        "image": null,
+        "shopId": 1,
+        "shopName": "一食堂·家常菜",
+        "categoryName": "主食",
+        "reason": "¥12，预算内，不辣，符合饭偏好"
+      }
+    ]
+  }
+}
+```
+
+#### POST /api/ai/recommend
+
+请求（`message` 与结构化字段可单独或组合传；`budget`>0、`taste`/`category` 各最多 20 字）：
+
+```json
+{ "budget": 20, "taste": "清淡", "category": "沙拉", "limit": 3 }
+```
+
+响应结构与 `/chat` 完全一致（`data.intent` 反映最终解析出的条件）。
+
+#### POST /api/ai/generate-description
+
+请求（`name` 必填，最多 50 字；`categoryId`/`categoryName`/`keywords` 可选）：
+
+```json
+{ "name": "脆皮炸鸡块", "categoryName": "小吃炸物", "keywords": "现炸、酥脆、微辣" }
+```
+
+响应：
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "description": "脆皮炸鸡块选用当日新鲜食材，现炸、酥脆、微辣，口感稳定，是同学们复购率很高的选择。",
+    "source": "RULE"
+  }
+}
+```
 
 ### 经营统计
 

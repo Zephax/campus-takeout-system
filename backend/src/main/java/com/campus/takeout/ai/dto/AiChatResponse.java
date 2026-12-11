@@ -21,6 +21,9 @@ public class AiChatResponse {
     /** LLM：大模型仅润色了理由；RULE：完全本地规则 */
     private String source;
 
+    /** 意图解析来源：RULE / LLM */
+    private String intentSource;
+
     /** 是否放宽了预算等硬条件 */
     private boolean relaxed;
 }

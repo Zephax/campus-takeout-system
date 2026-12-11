@@ -1,0 +1,26 @@
+package com.campus.takeout.ai.dto;
+
+import lombok.Data;
+
+import java.util.List;
+
+/**
+ * AI 对话/推荐统一响应。
+ * products 是唯一可信的候选来源，reply 只是话术，二者都可为空但接口始终成功。
+ */
+@Data
+public class AiChatResponse {
+
+    private String reply;
+
+    /** 规则解析出的条件，便于前端调试与展示 */
+    private AiIntent intent;
+
+    private List<AiRecommendation> products;
+
+    /** LLM：大模型仅润色了理由；RULE：完全本地规则 */
+    private String source;
+
+    /** 是否放宽了预算等硬条件 */
+    private boolean relaxed;
+}

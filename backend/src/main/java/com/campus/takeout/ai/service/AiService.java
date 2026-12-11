@@ -1,0 +1,333 @@
+package com.campus.takeout.ai.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.campus.takeout.ai.dto.AiChatRequest;
+import com.campus.takeout.ai.dto.AiChatResponse;
+import com.campus.takeout.ai.dto.AiDescriptionRequest;
+import com.campus.takeout.ai.dto.AiDescriptionResponse;
+import com.campus.takeout.ai.dto.AiIntent;
+import com.campus.takeout.ai.dto.AiRecommendation;
+import com.campus.takeout.ai.dto.AiRecommendRequest;
+import com.campus.takeout.category.entity.Category;
+import com.campus.takeout.category.mapper.CategoryMapper;
+import com.campus.takeout.product.entity.Product;
+import com.campus.takeout.product.mapper.ProductMapper;
+import com.campus.takeout.shop.entity.Shop;
+import com.campus.takeout.shop.mapper.ShopMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+/**
+ * AI 点餐编排：规则解析条件 → 查 product 表 → 打分排序 → 组织话术。
+ * <p>
+ * 查库与筛选 100% 由本地规则完成；大模型只在候选确定后润色 reply/reason。
+ * 未配置 AI_API_KEY、超时、模型返回异常都自动回退规则文案，接口始终返回 200，
+ * 保证 AI 故障不会阻断点餐。
+ */
+@Service
+public class AiService {
+
+    private static final int DEFAULT_LIMIT = 3;
+    private static final int MAX_LIMIT = 5;
+    /** 一次最多取 200 条在售菜品参与打分，避免全表扫描与内存放大 */
+    private static final int MAX_CANDIDATE_POOL = 200;
+
+    private final ProductMapper productMapper;
+    private final CategoryMapper categoryMapper;
+    private final ShopMapper shopMapper;
+    private final AiIntentParser intentParser;
+    private final AiLlmClient llmClient;
+
+    public AiService(ProductMapper productMapper, CategoryMapper categoryMapper, ShopMapper shopMapper,
+                     AiIntentParser intentParser, AiLlmClient llmClient) {
+        this.productMapper = productMapper;
+        this.categoryMapper = categoryMapper;
+        this.shopMapper = shopMapper;
+        this.intentParser = intentParser;
+        this.llmClient = llmClient;
+    }
+
+    /** 对话点餐：自然语言 → 规则条件 → 候选菜品 */
+    public AiChatResponse chat(AiChatRequest request) {
+        AiIntent intent = intentParser.parse(request.getMessage());
+        return recommend(intent, request.getShopId(), request.getLimit());
+    }
+
+    /** 结构化推荐：预算 / 口味 / 品类可直接传，也可只依赖 message */
+    public AiChatResponse recommend(AiRecommendRequest request) {
+        AiIntent intent = intentParser.parse(request.getMessage());
+        if (request.getBudget() != null) {
+            intent.setBudget(request.getBudget());
+        }
+        if (StringUtils.hasText(request.getTaste()) && !intent.getFlavors().contains(request.getTaste().trim())) {
+            intent.getFlavors().add(request.getTaste().trim());
+        }
+        if (StringUtils.hasText(request.getCategory())
+                && !intent.getCategories().contains(request.getCategory().trim())) {
+            intent.getCategories().add(request.getCategory().trim());
+        }
+        return recommend(intent, request.getShopId(), request.getLimit());
+    }
+
+    private AiChatResponse recommend(AiIntent intent, Long shopId, Integer limit) {
+        int size = limit == null ? DEFAULT_LIMIT : Math.max(1, Math.min(limit, MAX_LIMIT));
+
+        List<Product> raw = queryCandidates(intent, shopId, false);
+        boolean budgetRelaxed = false;
+        // 预算内没有任何在售菜品时放宽预算，但仍保留口味/品类/忌辣条件
+        if (raw.isEmpty() && intent.getBudget() != null) {
+            raw = queryCandidates(intent, shopId, true);
+            budgetRelaxed = !raw.isEmpty();
+        }
+
+        Map<Long, String> categoryNames = loadCategoryNames(raw);
+        Map<Long, String> shopNames = loadShopNames(raw);
+        RankResult rankResult = rank(raw, categoryNames, intent, size);
+        boolean relaxed = budgetRelaxed;
+        if (!rankResult.matched() && !intent.isEmpty()) {
+            relaxed = true;
+        }
+
+        boolean budgetRelaxedForView = budgetRelaxed;
+        List<AiRecommendation> products = rankResult.products().stream()
+                .map(product -> toView(product, categoryNames, shopNames, intent, budgetRelaxedForView))
+                .toList();
+
+        String source = "RULE";
+        String reply = ruleReply(products, intent, relaxed);
+        AiLlmClient.LlmReply llmReply = llmClient.organize(intent, products);
+        if (llmReply != null) {
+            boolean llmUsed = false;
+            if (StringUtils.hasText(llmReply.reply())) {
+                reply = llmReply.reply().trim();
+                llmUsed = true;
+            }
+            for (AiRecommendation product : products) {
+                String reason = llmReply.reasons().get(product.getId());
+                if (StringUtils.hasText(reason)) {
+                    product.setReason(reason);
+                    llmUsed = true;
+                }
+            }
+            if (llmUsed) {
+                source = "LLM";
+            }
+        }
+
+        AiChatResponse response = new AiChatResponse();
+        response.setReply(reply);
+        response.setIntent(intent);
+        response.setProducts(products);
+        response.setSource(source);
+        response.setRelaxed(relaxed);
+        return response;
+    }
+
+    /** 菜品文案生成：远程模型可用时用模型，否则模板兜底 */
+    public AiDescriptionResponse generateDescription(AiDescriptionRequest request) {
+        String categoryName = request.getCategoryName();
+        if (!StringUtils.hasText(categoryName) && request.getCategoryId() != null) {
+            Category category = categoryMapper.selectById(request.getCategoryId());
+            if (category != null) {
+                categoryName = category.getName();
+            }
+        }
+
+        String llmDescription = llmClient.generateDescription(
+                new AiLlmClient.AiDescriptionRequestLike(request.getName(), categoryName, request.getKeywords()));
+        if (StringUtils.hasText(llmDescription)) {
+            AiDescriptionResponse response = new AiDescriptionResponse();
+            response.setDescription(llmDescription.trim());
+            response.setSource("LLM");
+            return response;
+        }
+
+        String feature;
+        if (StringUtils.hasText(request.getKeywords())) {
+            feature = request.getKeywords().trim();
+        } else if (StringUtils.hasText(categoryName)) {
+            feature = categoryName + "搭配，现点现做";
+        } else {
+            feature = "现点现做";
+        }
+        String description = request.getName().trim() + "选用当日新鲜食材，" + feature
+                + "，口感稳定，是同学们复购率很高的选择。";
+
+        AiDescriptionResponse response = new AiDescriptionResponse();
+        response.setDescription(description);
+        response.setSource("RULE");
+        return response;
+    }
+
+    private List<Product> queryCandidates(AiIntent intent, Long shopId, boolean ignoreBudget) {
+        LambdaQueryWrapper<Product> wrapper = new LambdaQueryWrapper<Product>()
+                .eq(Product::getStatus, Product.STATUS_ON_SHELF)
+                .gt(Product::getStock, 0)
+                .eq(shopId != null, Product::getShopId, shopId)
+                .le(!ignoreBudget && intent.getBudget() != null, Product::getPrice, intent.getBudget())
+                .orderByDesc(Product::getSales)
+                .orderByAsc(Product::getId)
+                .last("LIMIT " + MAX_CANDIDATE_POOL);
+        return productMapper.selectList(wrapper);
+    }
+
+    private RankResult rank(List<Product> products, Map<Long, String> categoryNames,
+                            AiIntent intent, int limit) {
+        List<String> tokens = new ArrayList<>(intent.getFlavors());
+        for (String category : intent.getCategories()) {
+            if (!tokens.contains(category)) {
+                tokens.add(category);
+            }
+        }
+        boolean hasTokens = !tokens.isEmpty();
+
+        List<Scored> scored = new ArrayList<>(products.size());
+        for (Product product : products) {
+            String name = safe(product.getName());
+            String description = safe(product.getDescription());
+            String categoryName = safe(categoryNames.get(product.getCategoryId()));
+            String haystack = name + " " + description + " " + categoryName;
+            // “不要辣”是硬条件：描述里出现辣直接排除，不做任何降级
+            if (intent.isAvoidSpicy() && haystack.contains("辣")) {
+                continue;
+            }
+
+            int score = 0;
+            for (String token : tokens) {
+                if (name.contains(token)) {
+                    score += 4;
+                } else if (categoryName.contains(token)) {
+                    score += 3;
+                } else if (description.contains(token)) {
+                    score += 1;
+                }
+            }
+            scored.add(new Scored(product, score));
+        }
+
+        boolean matched = !hasTokens || scored.stream().anyMatch(item -> item.score() > 0);
+        if (hasTokens && matched) {
+            scored.removeIf(item -> item.score() <= 0);
+        }
+        scored.sort(Comparator
+                .comparingInt(Scored::score).reversed()
+                .thenComparing((Scored item) -> salesOf(item.product()), Comparator.reverseOrder())
+                .thenComparing(item -> item.product().getPrice()));
+
+        List<Product> result = scored.stream().limit(limit).map(Scored::product).toList();
+        return new RankResult(result, matched);
+    }
+
+    private AiRecommendation toView(Product product, Map<Long, String> categoryNames,
+                                    Map<Long, String> shopNames, AiIntent intent, boolean budgetRelaxed) {
+        AiRecommendation view = new AiRecommendation();
+        view.setId(product.getId());
+        view.setName(product.getName());
+        view.setPrice(product.getPrice());
+        view.setDescription(product.getDescription());
+        view.setImage(product.getImage());
+        view.setShopId(product.getShopId());
+        view.setShopName(shopNames.get(product.getShopId()));
+        view.setCategoryName(categoryNames.get(product.getCategoryId()));
+        view.setReason(ruleReason(product, intent, budgetRelaxed));
+        return view;
+    }
+
+    private String ruleReason(Product product, AiIntent intent, boolean budgetRelaxed) {
+        List<String> parts = new ArrayList<>();
+        if (intent.getBudget() != null) {
+            String price = product.getPrice() == null ? ""
+                    : product.getPrice().stripTrailingZeros().toPlainString();
+            parts.add(budgetRelaxed ? "¥" + price + "（略超预算）" : "¥" + price + "，预算内");
+        }
+        if (intent.isAvoidSpicy()) {
+            parts.add("不辣");
+        } else if (!intent.getFlavors().isEmpty()) {
+            parts.add(String.join("、", intent.getFlavors()));
+        }
+        if (!intent.getCategories().isEmpty()) {
+            parts.add("符合" + String.join("、", intent.getCategories()) + "偏好");
+        }
+
+        int sales = salesOf(product);
+        if (parts.isEmpty()) {
+            parts.add("近期销量 " + sales + " 份，同学复购多");
+        } else if (sales > 0) {
+            parts.add("销量 " + sales + " 份");
+        }
+        String reason = String.join("，", parts);
+        return reason.length() > 40 ? reason.substring(0, 40) : reason;
+    }
+
+    private String ruleReply(List<AiRecommendation> products, AiIntent intent, boolean relaxed) {
+        if (products.isEmpty()) {
+            if (intent.isAvoidSpicy()) {
+                return "没找到符合“不辣”要求的在售菜品，可以换个口味或看看其他店铺。";
+            }
+            return "暂时没找到符合条件的在售菜品，可以放宽预算或换个关键词再试试。";
+        }
+        String names = products.stream()
+                .map(AiRecommendation::getName)
+                .collect(Collectors.joining("、"));
+        if (relaxed) {
+            return "没有完全符合的，先按口味和销量给你挑了：" + names
+                    + "。都在售且有库存，可以直接加入购物车。";
+        }
+        return "按你的要求挑了 " + names + "。都在售且有库存，可以直接加入购物车。";
+    }
+
+    private Map<Long, String> loadCategoryNames(List<Product> products) {
+        List<Long> ids = products.stream()
+                .map(Product::getCategoryId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> names = new HashMap<>();
+        for (Category category : categoryMapper.selectBatchIds(ids)) {
+            names.put(category.getId(), category.getName());
+        }
+        return names;
+    }
+
+    private Map<Long, String> loadShopNames(List<Product> products) {
+        List<Long> ids = products.stream()
+                .map(Product::getShopId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> names = new HashMap<>();
+        for (Shop shop : shopMapper.selectBatchIds(ids)) {
+            names.put(shop.getId(), shop.getShopName());
+        }
+        return names;
+    }
+
+    private int salesOf(Product product) {
+        return product.getSales() == null ? 0 : product.getSales();
+    }
+
+    private String safe(String value) {
+        return value == null ? "" : value;
+    }
+
+    private record Scored(Product product, int score) {
+    }
+
+    private record RankResult(List<Product> products, boolean matched) {
+    }
+}

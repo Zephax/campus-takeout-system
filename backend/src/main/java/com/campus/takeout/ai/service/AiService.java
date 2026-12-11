@@ -9,12 +9,16 @@ import com.campus.takeout.ai.dto.AiDescriptionResponse;
 import com.campus.takeout.ai.dto.AiIntent;
 import com.campus.takeout.ai.dto.AiRecommendation;
 import com.campus.takeout.ai.dto.AiRecommendRequest;
+import com.campus.takeout.ai.entity.AiChatLog;
+import com.campus.takeout.ai.mapper.AiChatLogMapper;
 import com.campus.takeout.category.entity.Category;
 import com.campus.takeout.category.mapper.CategoryMapper;
 import com.campus.takeout.product.entity.Product;
 import com.campus.takeout.product.mapper.ProductMapper;
 import com.campus.takeout.shop.entity.Shop;
 import com.campus.takeout.shop.mapper.ShopMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -29,7 +33,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
- * AI 点餐编排：意图解析（规则/LLM）→ 查 product 表 → 打分排序 → 组织话术。
+ * AI 点餐编排：意图解析（规则/LLM，支持多轮上下文）→ 查 product 表 → 打分排序 → 组织话术。
  * <p>
  * 查库与筛选 100% 由本地规则完成；大模型只负责意图抽取与候选确定后的润色。
  * 未配置 AI_API_KEY、超时、模型返回异常都自动回退规则文案，接口始终返回 200，
@@ -38,10 +42,14 @@ import java.util.stream.Collectors;
 @Service
 public class AiService {
 
+    private static final Logger log = LoggerFactory.getLogger(AiService.class);
+
     private static final int DEFAULT_LIMIT = 3;
     private static final int MAX_LIMIT = 5;
     /** 一次最多取 200 条在售菜品参与打分，避免全表扫描与内存放大 */
     private static final int MAX_CANDIDATE_POOL = 200;
+    /** 多轮对话最多携带的历史条数（约 3 轮），控制 token 成本 */
+    private static final int MAX_HISTORY = 6;
 
     private final ProductMapper productMapper;
     private final CategoryMapper categoryMapper;
@@ -49,31 +57,37 @@ public class AiService {
     private final AiIntentParser intentParser;
     private final AiLlmClient llmClient;
     private final LlmIntentExtractor llmIntentExtractor;
+    private final AiChatLogMapper chatLogMapper;
     private final AiProperties properties;
 
     public AiService(ProductMapper productMapper, CategoryMapper categoryMapper, ShopMapper shopMapper,
                      AiIntentParser intentParser, AiLlmClient llmClient,
-                     LlmIntentExtractor llmIntentExtractor, AiProperties properties) {
+                     LlmIntentExtractor llmIntentExtractor, AiChatLogMapper chatLogMapper,
+                     AiProperties properties) {
         this.productMapper = productMapper;
         this.categoryMapper = categoryMapper;
         this.shopMapper = shopMapper;
         this.intentParser = intentParser;
         this.llmClient = llmClient;
         this.llmIntentExtractor = llmIntentExtractor;
+        this.chatLogMapper = chatLogMapper;
         this.properties = properties;
     }
 
-    /** 对话点餐：自然语言 → 意图解析（规则/LLM）→ 候选菜品 */
-    public AiChatResponse chat(AiChatRequest request) {
-        Resolved resolved = resolveIntent(request.getMessage());
+    /** 对话点餐：加载历史 → 意图解析（规则/LLM，带上下文）→ 候选菜品 → 写历史 */
+    public AiChatResponse chat(AiChatRequest request, Long userId) {
+        List<AiLlmClient.ChatTurn> history = loadHistory(userId, request.getSessionId());
+        Resolved resolved = resolveIntent(request.getMessage(), history);
         AiChatResponse response = recommend(resolved.intent(), request.getShopId(), request.getLimit());
         response.setIntentSource(resolved.source());
+        response.setSessionId(request.getSessionId());
+        saveHistory(userId, request.getSessionId(), request.getMessage(), response.getReply());
         return response;
     }
 
-    /** 结构化推荐：预算 / 口味 / 品类可直接传，也可只依赖 message */
+    /** 结构化推荐：预算 / 口味 / 品类可直接传，也可只依赖 message（无历史上下文） */
     public AiChatResponse recommend(AiRecommendRequest request) {
-        Resolved resolved = resolveIntent(request.getMessage());
+        Resolved resolved = resolveIntent(request.getMessage(), List.of());
         AiIntent intent = resolved.intent();
         if (request.getBudget() != null) {
             intent.setBudget(request.getBudget());
@@ -90,17 +104,19 @@ public class AiService {
         return response;
     }
 
-    /** 意图解析三段式：规则优先（快路径）→ LLM 抽取 → 规则兜底 */
-    private Resolved resolveIntent(String message) {
+    /** 意图解析三段式：规则优先（快路径）→ LLM 抽取 → 规则兜底；有多轮上下文时优先走 LLM */
+    private Resolved resolveIntent(String message, List<AiLlmClient.ChatTurn> history) {
         String mode = properties.getIntentMode() == null ? "RULE_FIRST" : properties.getIntentMode().trim();
         AiIntent rule = intentParser.parse(message);
         if ("RULE_ONLY".equalsIgnoreCase(mode)) {
             return new Resolved(rule, "RULE");
         }
-        if ("RULE_FIRST".equalsIgnoreCase(mode) && !rule.isEmpty()) {
+        boolean hasContext = history != null && !history.isEmpty();
+        // 单轮且规则命中时走快路径；多轮需要 LLM 做指代消解，跳过快路径
+        if (!hasContext && "RULE_FIRST".equalsIgnoreCase(mode) && !rule.isEmpty()) {
             return new Resolved(rule, "RULE");
         }
-        Optional<AiIntent> llm = llmIntentExtractor.extract(message);
+        Optional<AiIntent> llm = llmIntentExtractor.extract(message, history);
         if (llm.isPresent()) {
             return new Resolved(llm.get(), "LLM");
         }
@@ -198,6 +214,45 @@ public class AiService {
         response.setDescription(description);
         response.setSource("RULE");
         return response;
+    }
+
+    private List<AiLlmClient.ChatTurn> loadHistory(Long userId, String sessionId) {
+        if (userId == null || !StringUtils.hasText(sessionId)) {
+            return List.of();
+        }
+        LambdaQueryWrapper<AiChatLog> wrapper = new LambdaQueryWrapper<AiChatLog>()
+                .eq(AiChatLog::getUserId, userId)
+                .eq(AiChatLog::getSessionId, sessionId)
+                .orderByDesc(AiChatLog::getId)
+                .last("LIMIT " + MAX_HISTORY);
+        List<AiChatLog> logs = chatLogMapper.selectList(wrapper);
+        List<AiLlmClient.ChatTurn> history = new ArrayList<>(logs.size());
+        for (int i = logs.size() - 1; i >= 0; i--) {
+            AiChatLog log = logs.get(i);
+            history.add(new AiLlmClient.ChatTurn(log.getRole(), log.getContent()));
+        }
+        return history;
+    }
+
+    private void saveHistory(Long userId, String sessionId, String userMessage, String reply) {
+        if (userId == null || !StringUtils.hasText(sessionId)) {
+            return;
+        }
+        try {
+            chatLogMapper.insert(toLog(userId, sessionId, "user", userMessage));
+            chatLogMapper.insert(toLog(userId, sessionId, "assistant", reply));
+        } catch (Exception e) {
+            log.warn("AI 对话历史写入失败：{}", e.getMessage());
+        }
+    }
+
+    private AiChatLog toLog(Long userId, String sessionId, String role, String content) {
+        AiChatLog log = new AiChatLog();
+        log.setUserId(userId);
+        log.setSessionId(sessionId);
+        log.setRole(role);
+        log.setContent(content);
+        return log;
     }
 
     private List<Product> queryCandidates(AiIntent intent, Long shopId, boolean ignoreBudget) {

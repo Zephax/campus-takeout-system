@@ -7,10 +7,12 @@ import com.campus.takeout.ai.dto.AiDescriptionResponse;
 import com.campus.takeout.ai.dto.AiRecommendRequest;
 import com.campus.takeout.ai.service.AiService;
 import com.campus.takeout.common.Result;
+import com.campus.takeout.security.AuthInterceptor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -31,10 +33,11 @@ public class AiController {
         this.aiService = aiService;
     }
 
-    @Operation(summary = "对话点餐（规则解析条件 + 查库返回候选）")
+    @Operation(summary = "对话点餐（支持多轮会话，规则解析条件 + 查库返回候选）")
     @PostMapping("/chat")
-    public Result<AiChatResponse> chat(@Valid @RequestBody AiChatRequest request) {
-        return Result.ok(aiService.chat(request));
+    public Result<AiChatResponse> chat(@RequestAttribute(AuthInterceptor.ATTR_USER_ID) Long userId,
+                                       @Valid @RequestBody AiChatRequest request) {
+        return Result.ok(aiService.chat(request, userId));
     }
 
     @Operation(summary = "智能推荐（支持预算/口味/品类结构化条件）")

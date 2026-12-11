@@ -95,6 +95,11 @@ const input = ref('')
 const sending = ref(false)
 const addingId = ref(0)
 const scrollRef = ref(null)
+const sessionId = ref(genSessionId())
+
+function genSessionId() {
+  return crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
 
 const quickPrompts = ['20 元以内', '不要辣，想吃米饭', '来一份轻食沙拉', '推荐点饮品']
 
@@ -137,7 +142,7 @@ async function send(preset) {
   scrollToBottom()
 
   try {
-    const result = await chat({ message: content })
+    const result = await chat({ message: content, sessionId: sessionId.value })
     const reply =
       result?.reply || result?.message || '我按你的要求挑了几样，看看合不合胃口。'
     messages.value.push({ role: 'assistant', text: reply, products: normalizeProducts(result) })
@@ -168,6 +173,7 @@ async function addToCart(product) {
 function resetChat() {
   messages.value = [{ role: 'assistant', text: GREETING, products: [] }]
   input.value = ''
+  sessionId.value = genSessionId()
 }
 </script>
 

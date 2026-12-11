@@ -10,7 +10,7 @@
 
     <el-alert v-if="hint" class="hint" :title="hint" type="warning" :closable="false" show-icon />
 
-    <el-tabs v-model="activeStatus" class="status-tabs">
+    <el-tabs v-model="activeStatus" class="status-tabs" @tab-change="applyStatus">
       <el-tab-pane v-for="tab in statusTabs" :key="tab.value" :label="tab.label" :name="tab.value" />
     </el-tabs>
 
@@ -129,7 +129,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -164,6 +164,29 @@ const currentOrder = ref(null)
 const activeStatus = ref(
   statusTabs.some((tab) => tab.value === route.query.status) ? String(route.query.status) : 'ALL'
 )
+
+// 页签与 URL query 双向同步：刷新、前进后退都能停留在正确的页签
+watch(
+  () => route.query.status,
+  (status) => {
+    const next = statusTabs.some((tab) => tab.value === status) ? String(status) : 'ALL'
+    if (next !== activeStatus.value) activeStatus.value = next
+  }
+)
+
+function applyStatus(name) {
+  const next = statusTabs.some((tab) => tab.value === name) ? String(name) : 'ALL'
+  activeStatus.value = next
+  const current = route.query.status ? String(route.query.status) : 'ALL'
+  if (current === next) return
+  const query = { ...route.query }
+  if (next === 'ALL') {
+    delete query.status
+  } else {
+    query.status = next
+  }
+  router.replace({ path: '/student/orders', query })
+}
 
 const hint = computed(() => {
   if (isDemoMode()) return '演示模式：订单为浏览器本地假数据，模拟支付不会产生真实扣款'
@@ -226,6 +249,11 @@ async function handlePay(order) {
     const updated = await payOrder(order.id)
     replaceOrder(updated)
     ElMessage.success('支付成功，等待商家接单')
+    // 待支付页签已无订单时自动切到待接单，避免停留在空列表
+    if (activeStatus.value === 'PENDING_PAYMENT') {
+      const hasPending = orders.value.some((item) => item.orderStatus === 'PENDING_PAYMENT')
+      if (!hasPending) applyStatus('PENDING_ACCEPT')
+    }
   } catch (error) {
     // 错误提示已由 request.js / mock 层给出
   } finally {

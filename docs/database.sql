@@ -223,9 +223,9 @@ CREATE TABLE IF NOT EXISTS review (
 --       如登录失败，请调用 POST /api/auth/register 重新生成账号。
 -- ============================================================
 INSERT INTO sys_user (username, password, nickname, phone, role, status) VALUES
-  ('admin',    '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVEFDa', '平台管理员', '13800000000', 'ADMIN',    1),
-  ('student1', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVEFDa', '张三',       '13800000001', 'STUDENT',  1),
-  ('merchant1','$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVEFDa', '李老板',     '13800000002', 'MERCHANT', 1);
+  ('admin',    '$2a$10$5dOEKn8KQUMTATg88K6QKeby4HAtMc0Ad9YrXtNoLNS9dr9mlLfpu', '平台管理员', '13800000000', 'ADMIN',    1),
+  ('student1', '$2a$10$5dOEKn8KQUMTATg88K6QKeby4HAtMc0Ad9YrXtNoLNS9dr9mlLfpu', '张三',       '13800000001', 'STUDENT',  1),
+  ('merchant1','$2a$10$5dOEKn8KQUMTATg88K6QKeby4HAtMc0Ad9YrXtNoLNS9dr9mlLfpu', '李老板',     '13800000002', 'MERCHANT', 1);
 
 INSERT INTO merchant (user_id, merchant_name, contact_phone, audit_status) VALUES
   (3, '校园美食商家', '13800000002', 'APPROVED');

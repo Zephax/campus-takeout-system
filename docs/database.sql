@@ -132,7 +132,8 @@ CREATE TABLE IF NOT EXISTS cart_item (
 -- ------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS orders (
   id            BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
-  order_no      VARCHAR(32)   NOT NULL COMMENT '订单号（唯一）',
+  order_no      VARCHAR(32)   NOT NULL COMMENT '订单号（分类字母+当日序号，如 A12）',
+  order_date    DATE          NOT NULL COMMENT '下单日期，订单号序号按天清零',
   user_id       BIGINT        NOT NULL COMMENT '下单用户',
   shop_id       BIGINT        NOT NULL COMMENT '所属店铺',
   total_amount  DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '商品总额',
@@ -145,9 +146,13 @@ CREATE TABLE IF NOT EXISTS orders (
   pay_status    VARCHAR(20)   NOT NULL DEFAULT 'UNPAID' COMMENT '支付状态：UNPAID/PAID',
   create_time   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   pay_time      DATETIME       DEFAULT NULL COMMENT '支付时间',
+  accept_time   DATETIME       DEFAULT NULL COMMENT '接单时间',
+  prepare_time  DATETIME       DEFAULT NULL COMMENT '开始制作时间',
+  finish_time   DATETIME       DEFAULT NULL COMMENT '完成时间',
+  reject_reason VARCHAR(255)   DEFAULT NULL COMMENT '拒单原因',
   update_time   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
-  UNIQUE KEY uk_order_no (order_no),
+  UNIQUE KEY uk_order_date_no (order_date, order_no),
   KEY idx_user_id (user_id),
   KEY idx_shop_id (shop_id),
   KEY idx_order_status (order_status)

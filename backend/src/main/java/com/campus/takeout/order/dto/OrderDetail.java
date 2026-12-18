@@ -45,6 +45,24 @@ public class OrderDetail {
 
     private LocalDateTime payTime;
 
+    /** 商家接单时间 */
+    private LocalDateTime acceptTime;
+
+    /** 开始制作时间 */
+    private LocalDateTime prepareTime;
+
+    /** 出餐完成时间 */
+    private LocalDateTime finishTime;
+
+    /** 商家拒单原因 */
+    private String rejectReason;
+
+    /** 下单顾客昵称（商家视角展示，取自 sys_user.nickname） */
+    private String receiverName;
+
+    /** 下单顾客手机号（商家视角展示，取自 sys_user.phone，已脱敏） */
+    private String receiverPhone;
+
     private List<OrderItem> items;
 
     public static OrderDetail from(Orders order, String shopName, List<OrderItem> items) {
@@ -63,6 +81,10 @@ public class OrderDetail {
         detail.setPayStatus(order.getPayStatus());
         detail.setCreateTime(order.getCreateTime());
         detail.setPayTime(order.getPayTime());
+        detail.setAcceptTime(order.getAcceptTime());
+        detail.setPrepareTime(order.getPrepareTime());
+        detail.setFinishTime(order.getFinishTime());
+        detail.setRejectReason(order.getRejectReason());
         detail.setItems(items);
         return detail;
     }

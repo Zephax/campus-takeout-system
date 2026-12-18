@@ -6,6 +6,8 @@ import com.campus.takeout.cart.entity.Cart;
 import com.campus.takeout.cart.entity.CartItem;
 import com.campus.takeout.cart.mapper.CartItemMapper;
 import com.campus.takeout.cart.mapper.CartMapper;
+import com.campus.takeout.category.entity.Category;
+import com.campus.takeout.category.mapper.CategoryMapper;
 import com.campus.takeout.common.BusinessException;
 import com.campus.takeout.common.ResultCode;
 import com.campus.takeout.order.dto.CreateOrderRequest;
@@ -26,9 +28,7 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.security.SecureRandom;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -43,27 +43,34 @@ import java.util.Map;
 @Service
 public class OrderService {
 
-    private static final DateTimeFormatter NO_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS");
-    private static final SecureRandom RANDOM = new SecureRandom();
     private static final BigDecimal ZERO_AMOUNT = new BigDecimal("0.00");
+
+    /**
+     * 菜品分类 -> 订单号字母前缀（与 docs/database.sql 的 category 种子对齐）：
+     * 主食A 小炒B 饮品C 汤粥D 沙拉轻食E 小吃炸物F。
+     */
+    private static final Map<String, String> CATEGORY_LETTER = Map.of(
+            "主食", "A", "小炒", "B", "饮品", "C", "汤粥", "D", "沙拉轻食", "E", "小吃炸物", "F");
 
     private final OrdersMapper ordersMapper;
     private final OrderItemMapper orderItemMapper;
     private final CartMapper cartMapper;
     private final CartItemMapper cartItemMapper;
     private final ProductMapper productMapper;
+    private final CategoryMapper categoryMapper;
     private final ShopMapper shopMapper;
     private final PaymentService paymentService;
 
     public OrderService(OrdersMapper ordersMapper, OrderItemMapper orderItemMapper,
                         CartMapper cartMapper, CartItemMapper cartItemMapper,
-                        ProductMapper productMapper, ShopMapper shopMapper,
-                        PaymentService paymentService) {
+                        ProductMapper productMapper, CategoryMapper categoryMapper,
+                        ShopMapper shopMapper, PaymentService paymentService) {
         this.ordersMapper = ordersMapper;
         this.orderItemMapper = orderItemMapper;
         this.cartMapper = cartMapper;
         this.cartItemMapper = cartItemMapper;
         this.productMapper = productMapper;
+        this.categoryMapper = categoryMapper;
         this.shopMapper = shopMapper;
         this.paymentService = paymentService;
     }
@@ -111,6 +118,7 @@ public class OrderService {
         }
 
         Map<Long, Product> productMap = loadProducts(cartItems);
+        Category firstCategory = resolveFirstCategory(cartItems, productMap);
         List<OrderItem> orderItems = new ArrayList<>(cartItems.size());
         BigDecimal totalAmount = BigDecimal.ZERO;
         for (CartItem cartItem : cartItems) {
@@ -144,7 +152,8 @@ public class OrderService {
         BigDecimal payAmount = totalAmount.add(deliveryFee).setScale(2, RoundingMode.HALF_UP);
 
         Orders order = new Orders();
-        order.setOrderNo(generateOrderNo());
+        order.setOrderNo(generateOrderNo(firstCategory));
+        order.setOrderDate(LocalDate.now());
         order.setUserId(userId);
         order.setShopId(shop.getId());
         order.setTotalAmount(totalAmount);
@@ -301,8 +310,47 @@ public class OrderService {
         }
     }
 
-    private String generateOrderNo() {
-        return "ORD" + LocalDateTime.now().format(NO_TIME_FORMAT)
-                + String.format("%05d", RANDOM.nextInt(100_000));
+    /**
+     * 生成订单号：首个菜品分类字母 + 当日该分类序号（按天清零）。
+     * 序号 = 当日该前缀订单数 + 1，唯一键 (order_date, order_no) 兜底并发冲突。
+     */
+    private String generateOrderNo(Category category) {
+        String letter = letterOf(category);
+        LocalDate today = LocalDate.now();
+        long count = ordersMapper.selectCount(new LambdaQueryWrapper<Orders>()
+                .eq(Orders::getOrderDate, today)
+                .likeRight(Orders::getOrderNo, letter));
+        return letter + (count + 1);
+    }
+
+    /**
+     * 首个菜品：购物车明细已按 id 升序，取第一项对应商品的分类。
+     * 多分类订单以首个菜品的分类作为订单号字母。
+     */
+    private Category resolveFirstCategory(List<CartItem> cartItems, Map<Long, Product> productMap) {
+        Product first = productMap.get(cartItems.get(0).getProductId());
+        if (first == null || first.getCategoryId() == null) {
+            return null;
+        }
+        return categoryMapper.selectById(first.getCategoryId());
+    }
+
+    /**
+     * 分类名 -> 字母。未知分类兜底按分类 id 顺序映射（1→A），避免出现空字母。
+     */
+    private String letterOf(Category category) {
+        if (category != null && StringUtils.hasText(category.getName())) {
+            String letter = CATEGORY_LETTER.get(category.getName());
+            if (letter != null) {
+                return letter;
+            }
+        }
+        if (category != null && category.getId() != null) {
+            long index = category.getId() - 1;
+            if (index >= 0 && index < 26) {
+                return String.valueOf((char) ('A' + index));
+            }
+        }
+        return "X";
     }
 }

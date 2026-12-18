@@ -404,7 +404,7 @@ function ensureOrderSeed() {
   writeOrders([
     {
       id: 1,
-      orderNo: 'MOCK202612040001',
+      orderNo: 'A12',
       shopId: 1,
       shopName: '一食堂·家常菜',
       totalAmount: 17.0,
@@ -429,6 +429,43 @@ function nextOrderId(orders) {
   return orders.reduce((max, order) => Math.max(max, order.id), 0) + 1
 }
 
+/**
+ * 分类名 -> 订单号字母前缀（与后端一致：主食A 小炒B 饮品C 汤粥D 沙拉轻食E 小吃炸物F）。
+ * 演示数据里出现的其它分类（小吃/沙拉/面食/套餐/香锅/三明治）就近或兜底映射。
+ */
+const CATEGORY_LETTER = {
+  主食: 'A',
+  小炒: 'B',
+  饮品: 'C',
+  汤粥: 'D',
+  沙拉轻食: 'E',
+  小吃炸物: 'F',
+  小吃: 'F',
+  沙拉: 'E',
+  面食: 'A',
+  套餐: 'G',
+  香锅: 'G',
+  三明治: 'H'
+}
+
+function letterOf(categoryName, categoryId) {
+  if (categoryName && CATEGORY_LETTER[categoryName]) return CATEGORY_LETTER[categoryName]
+  if (categoryId != null) {
+    const index = Number(categoryId) - 1
+    if (index >= 0 && index < 26) return String.fromCharCode(65 + index)
+  }
+  return 'X'
+}
+
+/** 订单号：字母 + 当日该分类序号（按天清零，序号从 1 开始） */
+function nextOrderNo(orders, letter) {
+  const today = new Date().toDateString()
+  const count = orders.filter(
+    (order) => new Date(order.createTime).toDateString() === today && String(order.orderNo || '').startsWith(letter)
+  ).length
+  return `${letter}${count + 1}`
+}
+
 export function mockCreateOrder(payload = {}) {
   const shopId = Number(payload.shopId)
   const deliveryType = payload.deliveryType
@@ -448,6 +485,10 @@ export function mockCreateOrder(payload = {}) {
   ensureOrderSeed()
   const storedOrders = readOrders()
   const id = nextOrderId(storedOrders)
+
+  const firstProduct = findProduct(entry.items[0].productId)
+  const firstCategoryName = firstProduct ? firstProduct.categoryName : null
+  const firstCategoryId = firstProduct ? firstProduct.categoryId : null
 
   let totalAmount = 0
   const items = entry.items.map((raw, index) => {
@@ -473,7 +514,7 @@ export function mockCreateOrder(payload = {}) {
   const deliveryFee = deliveryType === 'DELIVERY' ? round2(shop.deliveryFee || 0) : 0
   const order = {
     id,
-    orderNo: `MOCK${Date.now()}`,
+    orderNo: nextOrderNo(storedOrders, letterOf(firstCategoryName, firstCategoryId)),
     shopId,
     shopName: shop.shopName,
     totalAmount,

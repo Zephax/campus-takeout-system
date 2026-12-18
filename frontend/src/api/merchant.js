@@ -71,7 +71,7 @@ const seedProducts = () => [
 const seedOrders = () => [
   {
     id: 1,
-    orderNo: 'MC202612040001',
+    orderNo: 'A2',
     shopId: DEMO_SHOP_ID,
     shopName: '一食堂·家常菜',
     receiverName: '李同学',
@@ -94,7 +94,7 @@ const seedOrders = () => [
   },
   {
     id: 2,
-    orderNo: 'MC202612040002',
+    orderNo: 'G1',
     shopId: DEMO_SHOP_ID,
     shopName: '一食堂·家常菜',
     receiverName: '王同学',
@@ -114,7 +114,7 @@ const seedOrders = () => [
   },
   {
     id: 3,
-    orderNo: 'MC202612040003',
+    orderNo: 'A1',
     shopId: DEMO_SHOP_ID,
     shopName: '一食堂·家常菜',
     receiverName: '赵同学',
@@ -138,7 +138,7 @@ const seedOrders = () => [
   },
   {
     id: 4,
-    orderNo: 'MC202612030004',
+    orderNo: 'B45',
     shopId: DEMO_SHOP_ID,
     shopName: '一食堂·家常菜',
     receiverName: '陈同学',
@@ -163,7 +163,7 @@ const seedOrders = () => [
   },
   {
     id: 5,
-    orderNo: 'MC202612030005',
+    orderNo: 'F12',
     shopId: DEMO_SHOP_ID,
     shopName: '一食堂·家常菜',
     receiverName: '刘同学',

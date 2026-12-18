@@ -208,13 +208,15 @@ CREATE TABLE IF NOT EXISTS review (
   id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
   order_id    BIGINT       NOT NULL COMMENT '关联 orders.id',
   user_id     BIGINT       NOT NULL COMMENT '评价用户',
+  product_id  BIGINT       NULL     COMMENT '评价菜品（可选，AI 推荐聚合用）',
   shop_id     BIGINT       NOT NULL COMMENT '店铺',
   rating      TINYINT      NOT NULL DEFAULT 5 COMMENT '评分 1-5',
   content     VARCHAR(500)  DEFAULT NULL COMMENT '评价内容',
   create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_order_id (order_id),
-  KEY idx_shop_id (shop_id)
+  KEY idx_shop_id (shop_id),
+  KEY idx_product_id (product_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单评价（可选）';
 
 -- ============================================================

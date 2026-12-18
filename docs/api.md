@@ -184,6 +184,8 @@ AI 接口为「规则解析条件 + 查库打分」实现：未配置 `AI_API_KE
 | POST | /api/ai/recommend | 智能推荐（支持预算/口味/品类结构化条件） |
 | POST | /api/ai/chat | 对话点餐（一句话解析条件并返回候选） |
 | POST | /api/ai/chat/stream | 对话点餐流式版（SSE，事件见下） |
+| GET | /api/ai/sessions | 当前用户 AI 会话列表（按最近消息倒序） |
+| GET | /api/ai/sessions/{sessionId}/messages | 指定会话最近消息（正序，最多 50 条） |
 | POST | /api/ai/generate-description | 生成菜品介绍（无模型时用模板兜底） |
 
 #### POST /api/ai/chat
@@ -287,6 +289,30 @@ event: error    data: {"message":"..."}           // 异常兜底（正常流程
 ```
 
 LLM 不可用或调用失败时直接 `done` 返回规则话术，不影响点餐；澄清轮不推 `delta`。鉴权与 `/chat` 相同（需带 Bearer token）。
+
+#### GET /api/ai/sessions 与 GET /api/ai/sessions/{sessionId}/messages
+
+用于前端「切换页面/刷新后恢复历史对话」。助手消息的推荐卡片与澄清标记保存在 `ai_chat_log.meta`（JSON：`products`/`clarify`）；历史老数据无 meta，恢复为纯文本。
+
+会话列表（`?limit=20`，最多 50，按最近消息倒序）：
+
+```json
+{ "code": 200, "data": [
+  { "sessionId": "s-20261211-abcd", "lastMessage": "推荐清淡轻食沙拉…",
+    "lastTime": "2026-12-18 10:00:00", "messageCount": 6 }
+]}
+```
+
+会话消息（正序，最近 50 条）：
+
+```json
+{ "code": 200, "data": [
+  { "role": "user", "content": "来份轻食沙拉", "createTime": "…", "products": [], "clarify": false },
+  { "role": "assistant", "content": "推荐清淡…", "createTime": "…", "products": [ { "...同 AiRecommendation 结构..." } ], "clarify": false }
+]}
+```
+
+仅返回当前登录用户自己的会话（按 `user_id` 隔离）。
 
 #### POST /api/ai/generate-description
 

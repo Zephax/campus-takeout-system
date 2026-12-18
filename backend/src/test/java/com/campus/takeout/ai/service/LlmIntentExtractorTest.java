@@ -90,4 +90,32 @@ class LlmIntentExtractorTest {
 
         verify(llmClient).extractIntent("那不要辣", history);
     }
+
+    @Test
+    void validatesQuantityMealTimeAndExcludes() {
+        when(llmClient.available()).thenReturn(true);
+        AiIntent raw = new AiIntent();
+        raw.setQuantity(99);                        // 超上限，丢弃
+        raw.setMealTime("下午茶");                   // 不在白名单，丢弃
+        raw.getExcludes().addAll(List.of("香菜", "芥末"));
+        when(llmClient.extractIntent("msg", List.of())).thenReturn(raw);
+
+        AiIntent intent = extractor.extract("msg", List.of()).get();
+        assertThat(intent.getQuantity()).isNull();
+        assertThat(intent.getMealTime()).isNull();
+        assertThat(intent.getExcludes()).containsExactly("香菜");
+    }
+
+    @Test
+    void keepsValidQuantityAndMealTime() {
+        when(llmClient.available()).thenReturn(true);
+        AiIntent raw = new AiIntent();
+        raw.setQuantity(2);
+        raw.setMealTime("夜宵");
+        when(llmClient.extractIntent("msg", List.of())).thenReturn(raw);
+
+        AiIntent intent = extractor.extract("msg", List.of()).get();
+        assertThat(intent.getQuantity()).isEqualTo(2);
+        assertThat(intent.getMealTime()).isEqualTo("夜宵");
+    }
 }

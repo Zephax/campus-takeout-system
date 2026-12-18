@@ -51,8 +51,18 @@ public class LlmIntentExtractor {
         }
         intent.setAvoidSpicy(raw.isAvoidSpicy());
 
+        Integer quantity = raw.getQuantity();
+        if (quantity != null && quantity >= 1 && quantity <= IntentVocabulary.MAX_QUANTITY) {
+            intent.setQuantity(quantity);
+        }
+        String mealTime = raw.getMealTime();
+        if (mealTime != null && IntentVocabulary.MEALS.contains(mealTime.trim())) {
+            intent.setMealTime(mealTime.trim());
+        }
+
         intent.getFlavors().addAll(filter(raw.getFlavors(), IntentVocabulary.FLAVORS));
         intent.getCategories().addAll(filter(raw.getCategories(), IntentVocabulary.CATEGORIES));
+        intent.getExcludes().addAll(filter(raw.getExcludes(), IntentVocabulary.EXCLUDES));
         return intent;
     }
 

@@ -11,6 +11,7 @@ import com.campus.takeout.ai.dto.AiRecommendation;
 import com.campus.takeout.ai.dto.AiRecommendRequest;
 import com.campus.takeout.ai.entity.AiChatLog;
 import com.campus.takeout.ai.mapper.AiChatLogMapper;
+import com.campus.takeout.ai.mapper.AiReviewMapper;
 import com.campus.takeout.category.entity.Category;
 import com.campus.takeout.category.mapper.CategoryMapper;
 import com.campus.takeout.product.entity.Product;
@@ -66,11 +67,12 @@ public class AiService {
     private final AiChatLogMapper chatLogMapper;
     private final AiProperties properties;
     private final ObjectMapper objectMapper;
+    private final AiReviewMapper reviewMapper;
 
     public AiService(ProductMapper productMapper, CategoryMapper categoryMapper, ShopMapper shopMapper,
                      AiIntentParser intentParser, AiLlmClient llmClient,
                      LlmIntentExtractor llmIntentExtractor, AiChatLogMapper chatLogMapper,
-                     AiProperties properties, ObjectMapper objectMapper) {
+                     AiProperties properties, ObjectMapper objectMapper, AiReviewMapper reviewMapper) {
         this.productMapper = productMapper;
         this.categoryMapper = categoryMapper;
         this.shopMapper = shopMapper;
@@ -80,6 +82,7 @@ public class AiService {
         this.chatLogMapper = chatLogMapper;
         this.properties = properties;
         this.objectMapper = objectMapper;
+        this.reviewMapper = reviewMapper;
     }
 
     /** 对话点餐：加载历史 → 意图解析（规则/LLM，带上下文）→ 候选菜品 → 写历史；意图为空时反问澄清 */
@@ -232,7 +235,8 @@ public class AiService {
 
         Map<Long, String> categoryNames = loadCategoryNames(raw);
         Map<Long, String> shopNames = loadShopNames(raw);
-        RankResult rankResult = rank(raw, categoryNames, intent, size);
+        Map<Long, AiReviewMapper.RatingRow> ratings = loadProductRatings(raw);
+        RankResult rankResult = rank(raw, categoryNames, intent, size, ratings);
         boolean relaxed = budgetRelaxed;
         if (!rankResult.matched() && !intent.isEmpty()) {
             relaxed = true;
@@ -240,7 +244,7 @@ public class AiService {
 
         boolean budgetRelaxedForView = budgetRelaxed;
         List<AiRecommendation> products = rankResult.products().stream()
-                .map(product -> toView(product, categoryNames, shopNames, intent, budgetRelaxedForView))
+                .map(product -> toView(product, categoryNames, shopNames, intent, budgetRelaxedForView, ratings))
                 .toList();
         return new RecommendBase(products, ruleReply(products, intent, relaxed), relaxed);
     }
@@ -369,13 +373,18 @@ public class AiService {
     }
 
     private RankResult rank(List<Product> products, Map<Long, String> categoryNames,
-                            AiIntent intent, int limit) {
+                            AiIntent intent, int limit, Map<Long, AiReviewMapper.RatingRow> ratings) {
         List<String> tokens = new ArrayList<>(intent.getFlavors());
         for (String category : intent.getCategories()) {
             if (!tokens.contains(category)) {
                 tokens.add(category);
             }
         }
+        // 排除条件展开为同义词做硬过滤（归一化词未必直接出现在文本中）
+        List<String> excludeWords = IntentVocabulary.expandExcludes(intent.getExcludes());
+        // 时段关联品类仅做加分，不进入 tokens（不参与 matched 判定，避免把主食类早餐菜品整体过滤掉）
+        List<String> mealCategories = intent.getMealTime() == null ? List.of()
+                : IntentVocabulary.MEAL_CATEGORIES.getOrDefault(intent.getMealTime(), List.of());
         boolean hasTokens = !tokens.isEmpty();
 
         List<Scored> scored = new ArrayList<>(products.size());
@@ -388,23 +397,37 @@ public class AiService {
             if (intent.isAvoidSpicy() && haystack.contains("辣")) {
                 continue;
             }
+            // 排除食材同样硬过滤
+            if (!excludeWords.isEmpty() && containsAny(haystack, excludeWords)) {
+                continue;
+            }
 
-            int score = 0;
+            int tokenScore = 0;
             for (String token : tokens) {
                 if (name.contains(token)) {
-                    score += 4;
+                    tokenScore += 4;
                 } else if (categoryName.contains(token)) {
-                    score += 3;
+                    tokenScore += 3;
                 } else if (description.contains(token)) {
-                    score += 1;
+                    tokenScore += 1;
                 }
             }
-            scored.add(new Scored(product, score));
+            int mealBonus = 0;
+            for (String mealCategory : mealCategories) {
+                if (name.contains(mealCategory) || categoryName.contains(mealCategory)) {
+                    mealBonus += 2;
+                }
+            }
+            // 评分权重：(avg-3)*2 后收敛到 ±2，不超过品类命中（3 分）量级，不喧宾夺主
+            AiReviewMapper.RatingRow rating = ratings.get(product.getId());
+            int ratingBonus = rating == null ? 0
+                    : Math.max(-2, Math.min(2, (int) Math.round((rating.avgRating() - 3) * 2)));
+            scored.add(new Scored(product, tokenScore + mealBonus + ratingBonus, tokenScore));
         }
 
-        boolean matched = !hasTokens || scored.stream().anyMatch(item -> item.score() > 0);
+        boolean matched = !hasTokens || scored.stream().anyMatch(item -> item.tokenScore() > 0);
         if (hasTokens && matched) {
-            scored.removeIf(item -> item.score() <= 0);
+            scored.removeIf(item -> item.tokenScore() <= 0);
         }
         scored.sort(Comparator
                 .comparingInt(Scored::score).reversed()
@@ -415,8 +438,40 @@ public class AiService {
         return new RankResult(result, matched);
     }
 
+    private Map<Long, AiReviewMapper.RatingRow> loadProductRatings(List<Product> products) {
+        List<Long> ids = products.stream()
+                .map(Product::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        try {
+            Map<Long, AiReviewMapper.RatingRow> ratings = new HashMap<>();
+            for (AiReviewMapper.RatingRow row : reviewMapper.selectProductRatingsByIds(ids)) {
+                ratings.put(row.productId(), row);
+            }
+            return ratings;
+        } catch (Exception e) {
+            // 评分聚合失败（如旧库缺 product_id 列）不阻断推荐，本次忽略评分
+            log.warn("评分聚合查询失败，本次推荐忽略评分：{}", e.getMessage());
+            return Map.of();
+        }
+    }
+
+    private boolean containsAny(String haystack, List<String> words) {
+        for (String word : words) {
+            if (haystack.contains(word)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private AiRecommendation toView(Product product, Map<Long, String> categoryNames,
-                                    Map<Long, String> shopNames, AiIntent intent, boolean budgetRelaxed) {
+                                    Map<Long, String> shopNames, AiIntent intent, boolean budgetRelaxed,
+                                    Map<Long, AiReviewMapper.RatingRow> ratings) {
         AiRecommendation view = new AiRecommendation();
         view.setId(product.getId());
         view.setName(product.getName());
@@ -426,11 +481,18 @@ public class AiService {
         view.setShopId(product.getShopId());
         view.setShopName(shopNames.get(product.getShopId()));
         view.setCategoryName(categoryNames.get(product.getCategoryId()));
-        view.setReason(ruleReason(product, intent, budgetRelaxed));
+        AiReviewMapper.RatingRow rating = ratings.get(product.getId());
+        if (rating != null) {
+            view.setRating(rating.avgRating());
+            view.setReviewCount(rating.reviewCount());
+        }
+        view.setQuantity(intent.getQuantity() == null ? 1 : intent.getQuantity());
+        view.setReason(ruleReason(product, intent, budgetRelaxed, rating));
         return view;
     }
 
-    private String ruleReason(Product product, AiIntent intent, boolean budgetRelaxed) {
+    private String ruleReason(Product product, AiIntent intent, boolean budgetRelaxed,
+                              AiReviewMapper.RatingRow rating) {
         List<String> parts = new ArrayList<>();
         if (intent.getBudget() != null) {
             String price = product.getPrice() == null ? ""
@@ -445,6 +507,12 @@ public class AiService {
         if (!intent.getCategories().isEmpty()) {
             parts.add("符合" + String.join("、", intent.getCategories()) + "偏好");
         }
+        if (intent.getMealTime() != null) {
+            parts.add("适合" + intent.getMealTime());
+        }
+        if (rating != null) {
+            parts.add("评分 " + rating.avgRating() + "（" + rating.reviewCount() + " 条）");
+        }
 
         int sales = salesOf(product);
         if (parts.isEmpty()) {
@@ -452,8 +520,21 @@ public class AiService {
         } else if (sales > 0) {
             parts.add("销量 " + sales + " 份");
         }
-        String reason = String.join("，", parts);
-        return reason.length() > 40 ? reason.substring(0, 40) : reason;
+        // 按完整片段累加，避免在括号中间硬截断（如“评分 4.3（3”）
+        StringBuilder reason = new StringBuilder();
+        for (String part : parts) {
+            if (reason.length() == 0) {
+                reason.append(part);
+            } else if (reason.length() + 1 + part.length() <= 40) {
+                reason.append('，').append(part);
+            } else {
+                break;
+            }
+        }
+        if (reason.length() == 0 && !parts.isEmpty()) {
+            reason.append(parts.get(0), 0, Math.min(40, parts.get(0).length()));
+        }
+        return reason.toString();
     }
 
     private String ruleReply(List<AiRecommendation> products, AiIntent intent, boolean relaxed) {
@@ -467,7 +548,7 @@ public class AiService {
                 .map(AiRecommendation::getName)
                 .collect(Collectors.joining("、"));
         if (relaxed) {
-            return "没有完全符合的，先按口味和销量给你挑了：" + names
+            return "没有完全符合的，先按口味和口碑给你挑了：" + names
                     + "。都在售且有库存，可以直接加入购物车。";
         }
         return "按你的要求挑了 " + names + "。都在售且有库存，可以直接加入购物车。";
@@ -513,7 +594,7 @@ public class AiService {
         return value == null ? "" : value;
     }
 
-    private record Scored(Product product, int score) {
+    private record Scored(Product product, int score, int tokenScore) {
     }
 
     private record RankResult(List<Product> products, boolean matched) {

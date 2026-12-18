@@ -27,7 +27,17 @@ public class AiIntent {
     /** 品类偏好：饭、面、饮品、沙拉…… */
     private final List<String> categories = new ArrayList<>();
 
+    /** 数量：1-10 份，null 表示未提及；驱动前端按数量加购 */
+    private Integer quantity;
+
+    /** 时段：早餐/午餐/晚餐/夜宵，null 表示未提及；以关联品类加分方式参与推荐 */
+    private String mealTime;
+
+    /** 排除条件（归一化）：香菜、葱、蒜、猪肉、牛肉、鸡肉、鸡蛋、海鲜；「不要辣」仍走 avoidSpicy */
+    private final List<String> excludes = new ArrayList<>();
+
     public boolean isEmpty() {
-        return budget == null && !avoidSpicy && flavors.isEmpty() && categories.isEmpty();
+        return budget == null && !avoidSpicy && quantity == null && mealTime == null
+                && flavors.isEmpty() && categories.isEmpty() && excludes.isEmpty();
     }
 }

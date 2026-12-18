@@ -10,6 +10,12 @@ const routes = [
     meta: { public: true, title: '登录' }
   },
   {
+    path: '/register',
+    name: 'Register',
+    component: () => import('@/views/common/Register.vue'),
+    meta: { public: true, title: '注册' }
+  },
+  {
     path: '/',
     component: () => import('@/layouts/BasicLayout.vue'),
     redirect: '/student/home',

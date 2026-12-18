@@ -20,6 +20,7 @@ public class WebSecurityConfig implements WebMvcConfigurer {
     private static final String[] WHITELIST = {
             "/auth/login",
             "/auth/register",
+            "/auth/register/merchant",
             "/health",
             "/doc.html",
             "/webjars/**",

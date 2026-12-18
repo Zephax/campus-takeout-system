@@ -33,8 +33,55 @@
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | POST | /api/auth/register | 学生注册 |
+| POST | /api/auth/register/merchant | 商家注册 |
 | POST | /api/auth/login | 登录并返回令牌 |
 | GET | /api/auth/info | 获取当前登录用户 |
+
+#### POST /api/auth/register/merchant
+
+商家注册：角色由后端固定为 `MERCHANT`（请求体不接受 `role` 字段），密码仅存 BCrypt 密文；注册成功后自动创建一条 `audit_status=PENDING` 的 `merchant` 记录，需管理员调用 `/api/admin/merchants/{id}/audit` 审核通过后方可正常营业。学生注册接口 `/api/auth/register` 保持不变。
+
+请求字段与校验规则：
+
+| 字段 | 类型 | 必填 | 校验规则 |
+|------|------|------|----------|
+| username | string | 是 | 3-50 字符，且用户名唯一 |
+| password | string | 是 | 6-32 字符 |
+| nickname | string | 否 | 最长 50 字符，为空时回填为 username |
+| phone | string | 否 | 可为空；非空时必须为 11 位手机号（`^1\d{10}$`），为空时回填为 contactPhone |
+| merchantName | string | 是 | 最长 100 字符 |
+| contactPhone | string | 是 | 11 位手机号（`^1\d{10}$`） |
+
+请求示例：
+
+```json
+{
+  "username": "shop_zhang",
+  "password": "123456",
+  "nickname": "张老板",
+  "phone": "",
+  "merchantName": "一食堂·张记炒饭",
+  "contactPhone": "13800000000"
+}
+```
+
+响应示例（复用 `UserInfo` 结构）：
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "id": 3,
+    "username": "shop_zhang",
+    "nickname": "张老板",
+    "phone": "13800000000",
+    "role": "MERCHANT"
+  }
+}
+```
+
+失败场景（`code=400`）：用户名已存在、`merchantName`/`contactPhone` 缺失、`contactPhone` 非 11 位等。
 
 ### 店铺
 

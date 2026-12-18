@@ -146,7 +146,8 @@ public class DefaultShopSeeder implements ApplicationRunner {
     }
 
     /** 菜品种子数据 */
-    private record ProductSeed(String name, String description, String palette, String text, String price) {
+    private record ProductSeed(String name, String description, String palette, String text, String price,
+                               int spicyLevel) {
 
         Product toEntity(Long shopId, Long categoryId) {
             Product product = new Product();
@@ -159,6 +160,7 @@ public class DefaultShopSeeder implements ApplicationRunner {
             product.setStock(100);
             product.setSales(0);
             product.setStatus(Product.STATUS_ON_SHELF);
+            product.setSpicyLevel(spicyLevel);
             return product;
         }
     }
@@ -174,7 +176,12 @@ public class DefaultShopSeeder implements ApplicationRunner {
     }
 
     private static ProductSeed p(String name, String description, String palette, String text, String price) {
-        return new ProductSeed(name, description, palette, text, price);
+        return new ProductSeed(name, description, palette, text, price, 0);
+    }
+
+    private static ProductSeed p(String name, String description, String palette, String text, String price,
+                                 int spicyLevel) {
+        return new ProductSeed(name, description, palette, text, price, spicyLevel);
     }
 
     private static CategorySeed c(String name, ProductSeed... products) {
@@ -187,10 +194,10 @@ public class DefaultShopSeeder implements ApplicationRunner {
                     Shop.STATUS_OPEN, "3.00",
                     List.of(
                             c("招牌香锅",
-                                    p("招牌麻辣香锅", "现炒现拌，荤素搭配，麻辣鲜香", "ff8a65/d84315", "Ma+La+Hotpot", "18.00"),
+                                    p("招牌麻辣香锅", "现炒现拌，荤素搭配，麻辣鲜香", "ff8a65/d84315", "Ma+La+Hotpot", "18.00", 3),
                                     p("番茄香锅", "番茄酸甜汤底，不吃辣也过瘾", "ffccbc/dd2c00", "Tomato+Hotpot", "19.00")),
                             c("盖浇饭",
-                                    p("鱼香肉丝盖浇饭", "酸辣开胃，肉丝滑嫩", "ffe0b2/e65100", "Yu+Xiang+Rice", "14.00"),
+                                    p("鱼香肉丝盖浇饭", "酸辣开胃，肉丝滑嫩", "ffe0b2/e65100", "Yu+Xiang+Rice", "14.00", 1),
                                     p("土豆牛肉盖浇饭", "大块牛肉配软糯土豆，饱腹首选", "ffcc80/ef6c00", "Beef+Rice", "15.00")),
                             c("香锅配菜",
                                     p("午餐肉配菜", "酥香午餐肉，香锅好搭档", "f8bbd0/c2185b", "Luncheon+Meat", "8.00"),
@@ -220,14 +227,14 @@ public class DefaultShopSeeder implements ApplicationRunner {
                     List.of(
                             c("手工面",
                                     p("牛肉手工拉面", "大块牛肉，手工拉面筋道爽滑", "ffe0b2/e65100", "Beef+Noodle", "16.00"),
-                                    p("油泼扯面", "油泼辣子香而不燥，面宽有嚼劲", "ffcc80/ef6c00", "You+Po+Noodle", "12.00"),
+                                    p("油泼扯面", "油泼辣子香而不燥，面宽有嚼劲", "ffcc80/ef6c00", "You+Po+Noodle", "12.00", 1),
                                     p("滋补烩面", "浓汤烩面，配料丰富", "a5d6a7/2e7d32", "Hui+Noodle", "13.00")),
                             c("盖浇面",
                                     p("番茄鸡蛋盖浇面", "家常经典，酸甜开胃", "ffe082/ff8f00", "Tomato+Egg+Noodle", "10.00"),
                                     p("洋葱肉丝炒面", "锅气十足，酱香浓郁", "ffccbc/bf360c", "Stir+Fried+Noodle", "13.00")),
                             c("陕味小面",
-                                    p("重庆小面", "麻辣鲜香，地道小面", "ef9a9a/b71c1c", "Chongqing+Noodle", "11.00"),
-                                    p("酸辣粉", "酸辣爽滑，红薯粉Q弹", "ce93d8/6a1b9a", "Sour+Spicy+Fen", "10.00")),
+                                    p("重庆小面", "麻辣鲜香，地道小面", "ef9a9a/b71c1c", "Chongqing+Noodle", "11.00", 2),
+                                    p("酸辣粉", "酸辣爽滑，红薯粉Q弹", "ce93d8/6a1b9a", "Sour+Spicy+Fen", "10.00", 2)),
                             c("特色小吃",
                                     p("腊汁肉夹馍", "馍酥肉香，满口留香", "ffcc80/e65100", "Rou+Jia+Mo", "8.00")))));
 }

@@ -1,0 +1,233 @@
+package com.campus.takeout.seed;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.campus.takeout.category.entity.Category;
+import com.campus.takeout.category.mapper.CategoryMapper;
+import com.campus.takeout.merchant.entity.Merchant;
+import com.campus.takeout.merchant.mapper.MerchantMapper;
+import com.campus.takeout.product.entity.Product;
+import com.campus.takeout.product.mapper.ProductMapper;
+import com.campus.takeout.shop.entity.Shop;
+import com.campus.takeout.shop.mapper.ShopMapper;
+import com.campus.takeout.user.entity.SysUser;
+import com.campus.takeout.user.mapper.UserMapper;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 演示店铺初始化器。
+ *
+ * <p>应用启动后自动幂等补齐若干套默认演示店铺（商家账号 + 商家主体 + 店铺 + 分类 + 菜品），
+ * 方便新拉取的项目或已有本地库直接演示多店铺浏览、下单及管理端商家管理/营业状态控制。</p>
+ *
+ * <p>约束：</p>
+ * <ul>
+ *   <li>只复用现有实体与 Mapper 读写数据，不新增表/字段、不改 mapper XML、不改任何已有模块源码；</li>
+ *   <li>以「商家账号 username 已存在」判断该套数据是否已初始化，已存在则整条跳过，不覆盖用户或管理员改动的数据；</li>
+ *   <li>单个店铺的初始化在一个事务内完成，失败则回滚该店并继续其他店铺，不阻断应用启动；</li>
+ *   <li>可通过 campus.seed.default-shops.enabled=false 关闭（默认 true）。</li>
+ * </ul>
+ */
+@Slf4j
+@Component
+@ConditionalOnProperty(name = "campus.seed.default-shops.enabled", havingValue = "true", matchIfMissing = true)
+public class DefaultShopSeeder implements ApplicationRunner {
+
+    /** 与 docs/database.sql 演示账号 123456 相同的 BCrypt 哈希，直接复用字面量 */
+    private static final String DEMO_PASSWORD_BCRYPT =
+            "$2a$10$5dOEKn8KQUMTATg88K6QKeby4HAtMc0Ad9YrXtNoLNS9dr9mlLfpu";
+
+    /** 占位图模板：{配色}、{文字}，仅当 image 可访问时展示，如无法访问前端可留空 */
+    private static final String IMAGE_TEMPLATE = "https://placehold.co/300x300/%s?text=%s";
+
+    private final UserMapper userMapper;
+    private final MerchantMapper merchantMapper;
+    private final ShopMapper shopMapper;
+    private final CategoryMapper categoryMapper;
+    private final ProductMapper productMapper;
+    private final TransactionTemplate transactionTemplate;
+
+    public DefaultShopSeeder(UserMapper userMapper, MerchantMapper merchantMapper, ShopMapper shopMapper,
+                             CategoryMapper categoryMapper, ProductMapper productMapper,
+                             PlatformTransactionManager transactionManager) {
+        this.userMapper = userMapper;
+        this.merchantMapper = merchantMapper;
+        this.shopMapper = shopMapper;
+        this.categoryMapper = categoryMapper;
+        this.productMapper = productMapper;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRED);
+    }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        List<String> initialized = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
+        for (ShopSeed seed : DEFAULT_SHOPS) {
+            try {
+                Boolean done = transactionTemplate.execute(status -> seedOneShop(seed));
+                if (Boolean.TRUE.equals(done)) {
+                    initialized.add(seed.username());
+                } else {
+                    skipped.add(seed.username());
+                }
+            } catch (Exception ex) {
+                // 单个店铺初始化失败仅回滚该店数据并继续，不让任何种子数据阻断应用启动
+                log.warn("演示店铺 [{}]({}) 初始化失败，该店数据已回滚并跳过", seed.shopName(), seed.username(), ex);
+                skipped.add(seed.username());
+            }
+        }
+        log.info("演示店铺初始化完成：新增 {}，跳过 {}（已存在或失败，均不产生重复数据）", initialized, skipped);
+    }
+
+    /**
+     * 单套店铺的完整初始化，调用方需保证处于事务中。
+     *
+     * @return true 表示本次写入；false 表示账号已存在，整条跳过不写入
+     */
+    private boolean seedOneShop(ShopSeed seed) {
+        Long exists = userMapper.selectCount(
+                new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, seed.username()));
+        if (exists != null && exists > 0) {
+            return false;
+        }
+
+        SysUser user = new SysUser();
+        user.setUsername(seed.username());
+        user.setPassword(DEMO_PASSWORD_BCRYPT);
+        user.setNickname(seed.nickname());
+        user.setPhone(seed.phone());
+        user.setRole(SysUser.ROLE_MERCHANT);
+        user.setStatus(SysUser.STATUS_ENABLED);
+        userMapper.insert(user);
+
+        Merchant merchant = new Merchant();
+        merchant.setUserId(user.getId());
+        merchant.setMerchantName(seed.merchantName());
+        merchant.setContactPhone(seed.phone());
+        merchant.setAuditStatus(Merchant.AUDIT_APPROVED);
+        // reject_reason 保持 null，不写入
+        merchantMapper.insert(merchant);
+
+        Shop shop = new Shop();
+        shop.setMerchantId(merchant.getId());
+        shop.setShopName(seed.shopName());
+        shop.setDescription(seed.description());
+        shop.setAddress(seed.address());
+        shop.setBusinessStatus(seed.businessStatus());
+        shop.setDeliveryEnabled(true);
+        shop.setPickupEnabled(true);
+        shop.setDeliveryFee(new BigDecimal(seed.deliveryFee()));
+        shopMapper.insert(shop);
+
+        int sort = 0;
+        for (CategorySeed categorySeed : seed.categories()) {
+            Category category = new Category();
+            category.setShopId(shop.getId());
+            category.setName(categorySeed.name());
+            category.setSort(++sort);
+            category.setStatus(Category.STATUS_ENABLED);
+            categoryMapper.insert(category);
+            for (ProductSeed productSeed : categorySeed.products()) {
+                productMapper.insert(productSeed.toEntity(shop.getId(), category.getId()));
+            }
+        }
+        return true;
+    }
+
+    /** 菜品种子数据 */
+    private record ProductSeed(String name, String description, String palette, String text, String price) {
+
+        Product toEntity(Long shopId, Long categoryId) {
+            Product product = new Product();
+            product.setShopId(shopId);
+            product.setCategoryId(categoryId);
+            product.setName(name);
+            product.setDescription(description);
+            product.setImage(String.format(IMAGE_TEMPLATE, palette, text));
+            product.setPrice(new BigDecimal(price));
+            product.setStock(100);
+            product.setSales(0);
+            product.setStatus(Product.STATUS_ON_SHELF);
+            return product;
+        }
+    }
+
+    /** 分类种子数据 */
+    private record CategorySeed(String name, List<ProductSeed> products) {
+    }
+
+    /** 整套店铺种子数据 */
+    private record ShopSeed(String username, String nickname, String phone, String merchantName,
+                            String shopName, String description, String address, String businessStatus,
+                            String deliveryFee, List<CategorySeed> categories) {
+    }
+
+    private static ProductSeed p(String name, String description, String palette, String text, String price) {
+        return new ProductSeed(name, description, palette, text, price);
+    }
+
+    private static CategorySeed c(String name, ProductSeed... products) {
+        return new CategorySeed(name, List.of(products));
+    }
+
+    private static final List<ShopSeed> DEFAULT_SHOPS = List.of(
+            new ShopSeed("merchant2", "陈香锅", "13800000012", "川香麻辣香锅",
+                    "川香麻辣香锅", "现炒现拌麻辣香锅，盖浇饭量大实惠", "二食堂 1 楼 105",
+                    Shop.STATUS_OPEN, "3.00",
+                    List.of(
+                            c("招牌香锅",
+                                    p("招牌麻辣香锅", "现炒现拌，荤素搭配，麻辣鲜香", "ff8a65/d84315", "Ma+La+Hotpot", "18.00"),
+                                    p("番茄香锅", "番茄酸甜汤底，不吃辣也过瘾", "ffccbc/dd2c00", "Tomato+Hotpot", "19.00")),
+                            c("盖浇饭",
+                                    p("鱼香肉丝盖浇饭", "酸辣开胃，肉丝滑嫩", "ffe0b2/e65100", "Yu+Xiang+Rice", "14.00"),
+                                    p("土豆牛肉盖浇饭", "大块牛肉配软糯土豆，饱腹首选", "ffcc80/ef6c00", "Beef+Rice", "15.00")),
+                            c("香锅配菜",
+                                    p("午餐肉配菜", "酥香午餐肉，香锅好搭档", "f8bbd0/c2185b", "Luncheon+Meat", "8.00"),
+                                    p("藕片配菜", "脆爽藕片，入味下饭", "b3e5fc/0277bd", "Lotus+Root", "6.00")),
+                            c("饮品小吃",
+                                    p("冰镇酸梅汤", "酸甜冰爽，解辣神器", "aed581/33691e", "Sour+Plum+Drink", "5.00")))),
+
+            new ShopSeed("merchant3", "宋轻食", "13800000023", "青禾轻食",
+                    "青禾轻食·鲜果饮", "低脂轻食与鲜榨果汁，健康减脂好搭档", "三食堂 2 楼 208",
+                    Shop.STATUS_CLOSED, "4.00",
+                    List.of(
+                            c("低脂沙拉",
+                                    p("鸡胸肉能量沙拉", "低脂鸡胸配新鲜蔬菜，轻盈一餐", "c8e6c9/2e7d32", "Chicken+Salad", "16.00"),
+                                    p("牛油果虾仁沙拉", "牛油果绵密，虾仁Q弹", "c5e1a5/558b2f", "Avocado+Salad", "22.00")),
+                            c("鲜榨果汁",
+                                    p("鲜榨橙汁", "现榨橙汁，维C满满", "ffe0b2/f57c00", "Orange+Juice", "10.00"),
+                                    p("当季西瓜汁", "清甜多汁，解暑必备", "ef9a9a/c62828", "Watermelon+Juice", "8.00")),
+                            c("谷物轻食",
+                                    p("藜麦鸡胸碗", "藜麦+鸡胸+时蔬，营养均衡", "dcedc8/33691e", "Quinoa+Bowl", "18.00"),
+                                    p("全麦火腿三明治", "全麦面包，低负担轻食", "ffe082/f57f17", "Sandwich", "12.00")),
+                            c("咖啡茶饮",
+                                    p("冰美式", "现磨咖啡豆，冰爽提神", "d7ccc8/4e342e", "Iced+Americano", "9.00")))),
+
+            new ShopSeed("merchant4", "郑师傅", "13800000034", "老陕面馆",
+                    "老陕面馆·手工面", "手工拉面现拉现煮，面食小吃地道实惠", "商业街 12 号",
+                    Shop.STATUS_OPEN, "2.00",
+                    List.of(
+                            c("手工面",
+                                    p("牛肉手工拉面", "大块牛肉，手工拉面筋道爽滑", "ffe0b2/e65100", "Beef+Noodle", "16.00"),
+                                    p("油泼扯面", "油泼辣子香而不燥，面宽有嚼劲", "ffcc80/ef6c00", "You+Po+Noodle", "12.00"),
+                                    p("滋补烩面", "浓汤烩面，配料丰富", "a5d6a7/2e7d32", "Hui+Noodle", "13.00")),
+                            c("盖浇面",
+                                    p("番茄鸡蛋盖浇面", "家常经典，酸甜开胃", "ffe082/ff8f00", "Tomato+Egg+Noodle", "10.00"),
+                                    p("洋葱肉丝炒面", "锅气十足，酱香浓郁", "ffccbc/bf360c", "Stir+Fried+Noodle", "13.00")),
+                            c("陕味小面",
+                                    p("重庆小面", "麻辣鲜香，地道小面", "ef9a9a/b71c1c", "Chongqing+Noodle", "11.00"),
+                                    p("酸辣粉", "酸辣爽滑，红薯粉Q弹", "ce93d8/6a1b9a", "Sour+Spicy+Fen", "10.00")),
+                            c("特色小吃",
+                                    p("腊汁肉夹馍", "馍酥肉香，满口留香", "ffcc80/e65100", "Rou+Jia+Mo", "8.00")))));
+}

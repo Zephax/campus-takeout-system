@@ -7,6 +7,7 @@ import com.campus.takeout.order.enums.OrderStatus;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -25,8 +26,11 @@ public class Orders {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 订单号，唯一，由后端生成 */
+    /** 订单号（分类字母+当日序号，如 A12），与 orderDate 组成唯一键 */
     private String orderNo;
+
+    /** 下单日期，订单号序号按天清零 */
+    private LocalDate orderDate;
 
     private Long userId;
 
@@ -57,6 +61,18 @@ public class Orders {
     private LocalDateTime createTime;
 
     private LocalDateTime payTime;
+
+    /** 商家接单时间；「已接单」不是独立状态，用该字段区分待接单/已接单 */
+    private LocalDateTime acceptTime;
+
+    /** 开始制作时间 */
+    private LocalDateTime prepareTime;
+
+    /** 出餐完成时间 */
+    private LocalDateTime finishTime;
+
+    /** 商家拒单原因 */
+    private String rejectReason;
 
     private LocalDateTime updateTime;
 }

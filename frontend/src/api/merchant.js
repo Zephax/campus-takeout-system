@@ -17,12 +17,14 @@ const STORE_KEY = 'takeout.merchantMock'
 const DEMO_SHOP_ID = 1
 
 /** 后端暂无分类接口，先用固定分类选项；接入分类接口后改由接口返回 */
+// 与 docs/database.sql 中 shop_id=1（一食堂·家常菜）的 category 种子保持一致
 export const PRODUCT_CATEGORIES = [
   { id: 1, name: '主食' },
   { id: 2, name: '小炒' },
   { id: 3, name: '饮品' },
-  { id: 4, name: '小吃' },
-  { id: 5, name: '套餐' }
+  { id: 4, name: '汤粥' },
+  { id: 5, name: '沙拉轻食' },
+  { id: 6, name: '小吃炸物' }
 ]
 
 export const PRODUCT_STATUS = {
@@ -32,6 +34,17 @@ export const PRODUCT_STATUS = {
 
 export function productStatusOf(status) {
   return PRODUCT_STATUS[Number(status)] || { text: '未知状态', type: 'info' }
+}
+
+export const PRODUCT_SPICY_LEVELS = [
+  { value: 0, label: '不辣' },
+  { value: 1, label: '微辣' },
+  { value: 2, label: '中辣' },
+  { value: 3, label: '超辣' }
+]
+
+export function spicyLevelOf(level) {
+  return PRODUCT_SPICY_LEVELS.find((item) => item.value === Number(level)) || PRODUCT_SPICY_LEVELS[0]
 }
 
 export const MERCHANT_ORDER_STATUS = {
@@ -59,19 +72,19 @@ const clone = (value) => JSON.parse(JSON.stringify(value))
 const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60 * 1000).toISOString()
 
 const seedProducts = () => [
-  { id: 1, shopId: DEMO_SHOP_ID, categoryId: 1, categoryName: '主食', name: '蛋炒饭', description: '粒粒分明，鸡蛋香浓郁', image: '', price: 12.0, stock: 100, sales: 320, status: 1 },
-  { id: 2, shopId: DEMO_SHOP_ID, categoryId: 1, categoryName: '主食', name: '牛肉面', description: '大块牛肉，汤浓味美', image: '', price: 15.0, stock: 80, sales: 210, status: 1 },
-  { id: 3, shopId: DEMO_SHOP_ID, categoryId: 2, categoryName: '小炒', name: '青椒肉丝', description: '家常下饭小炒，微辣', image: '', price: 16.0, stock: 60, sales: 180, status: 1 },
-  { id: 4, shopId: DEMO_SHOP_ID, categoryId: 2, categoryName: '小炒', name: '番茄炒蛋', description: '酸甜可口，老少皆宜', image: '', price: 13.0, stock: 70, sales: 260, status: 1 },
-  { id: 5, shopId: DEMO_SHOP_ID, categoryId: 3, categoryName: '饮品', name: '柠檬水', description: '清爽解腻，现泡柠檬', image: '', price: 5.0, stock: 200, sales: 400, status: 1 },
-  { id: 6, shopId: DEMO_SHOP_ID, categoryId: 4, categoryName: '小吃', name: '炸鸡排', description: '现炸酥脆，配饭刚好', image: '', price: 9.0, stock: 45, sales: 330, status: 1 },
-  { id: 7, shopId: DEMO_SHOP_ID, categoryId: 5, categoryName: '套餐', name: '一荤一素套餐', description: '两菜一饭，午市限定', image: '', price: 18.0, stock: 30, sales: 96, status: 0 }
+  { id: 1, shopId: DEMO_SHOP_ID, categoryId: 1, categoryName: '主食', name: '蛋炒饭', description: '粒粒分明，鸡蛋香浓郁', image: '', spicyLevel: 0, price: 12.0, stock: 100, sales: 320, status: 1 },
+  { id: 2, shopId: DEMO_SHOP_ID, categoryId: 1, categoryName: '主食', name: '牛肉面', description: '大块牛肉，汤浓味美', image: '', spicyLevel: 1, price: 15.0, stock: 80, sales: 210, status: 1 },
+  { id: 3, shopId: DEMO_SHOP_ID, categoryId: 2, categoryName: '小炒', name: '青椒肉丝', description: '家常下饭小炒，微辣', image: '', spicyLevel: 1, price: 16.0, stock: 60, sales: 180, status: 1 },
+  { id: 4, shopId: DEMO_SHOP_ID, categoryId: 2, categoryName: '小炒', name: '番茄炒蛋', description: '酸甜可口，老少皆宜', image: '', spicyLevel: 0, price: 13.0, stock: 70, sales: 260, status: 1 },
+  { id: 5, shopId: DEMO_SHOP_ID, categoryId: 3, categoryName: '饮品', name: '柠檬水', description: '清爽解腻，现泡柠檬', image: '', spicyLevel: 0, price: 5.0, stock: 200, sales: 400, status: 1 },
+  { id: 6, shopId: DEMO_SHOP_ID, categoryId: 6, categoryName: '小吃炸物', name: '炸鸡排', description: '现炸酥脆，配饭刚好', image: '', spicyLevel: 1, price: 9.0, stock: 45, sales: 330, status: 1 },
+  { id: 7, shopId: DEMO_SHOP_ID, categoryId: 1, categoryName: '主食', name: '一荤一素套餐', description: '两菜一饭，午市限定', image: '', spicyLevel: 0, price: 18.0, stock: 30, sales: 96, status: 0 }
 ]
 
 const seedOrders = () => [
   {
     id: 1,
-    orderNo: 'MC202612040001',
+    orderNo: 'A2',
     shopId: DEMO_SHOP_ID,
     shopName: '一食堂·家常菜',
     receiverName: '李同学',
@@ -94,7 +107,7 @@ const seedOrders = () => [
   },
   {
     id: 2,
-    orderNo: 'MC202612040002',
+    orderNo: 'G1',
     shopId: DEMO_SHOP_ID,
     shopName: '一食堂·家常菜',
     receiverName: '王同学',
@@ -114,7 +127,7 @@ const seedOrders = () => [
   },
   {
     id: 3,
-    orderNo: 'MC202612040003',
+    orderNo: 'A1',
     shopId: DEMO_SHOP_ID,
     shopName: '一食堂·家常菜',
     receiverName: '赵同学',
@@ -138,7 +151,7 @@ const seedOrders = () => [
   },
   {
     id: 4,
-    orderNo: 'MC202612030004',
+    orderNo: 'B45',
     shopId: DEMO_SHOP_ID,
     shopName: '一食堂·家常菜',
     receiverName: '陈同学',
@@ -163,7 +176,7 @@ const seedOrders = () => [
   },
   {
     id: 5,
-    orderNo: 'MC202612030005',
+    orderNo: 'F12',
     shopId: DEMO_SHOP_ID,
     shopName: '一食堂·家常菜',
     receiverName: '刘同学',
@@ -253,12 +266,15 @@ function validateProduct(data = {}) {
   if (!Number.isFinite(price) || price <= 0) throw fail('价格必须大于 0')
   const stock = Number(data.stock)
   if (!Number.isInteger(stock) || stock < 0) throw fail('库存必须是非负整数')
-  return { name, price: round2(price), stock }
+  const spicyLevel = data.spicyLevel === 0 || data.spicyLevel === 1 || data.spicyLevel === 2 || data.spicyLevel === 3
+    ? Number(data.spicyLevel)
+    : 0
+  return { name, price: round2(price), stock, spicyLevel }
 }
 
 function mockCreateMerchantProduct(data = {}) {
   const store = readStore()
-  const { name, price, stock } = validateProduct(data)
+  const { name, price, stock, spicyLevel } = validateProduct(data)
   const product = {
     id: store.products.reduce((max, item) => Math.max(max, item.id), 0) + 1,
     shopId: Number(data.shopId || DEMO_SHOP_ID),
@@ -267,6 +283,7 @@ function mockCreateMerchantProduct(data = {}) {
     name,
     description: String(data.description || '').trim(),
     image: String(data.image || '').trim(),
+    spicyLevel,
     price,
     stock,
     sales: 0,
@@ -282,12 +299,13 @@ function mockUpdateMerchantProduct(id, data = {}) {
   const store = readStore()
   const product = store.products.find((item) => item.id === Number(id))
   if (!product) throw fail('菜品不存在或已删除')
-  const { name, price, stock } = validateProduct(data)
+  const { name, price, stock, spicyLevel } = validateProduct(data)
   product.name = name
   product.categoryId = Number(data.categoryId)
   product.categoryName = categoryNameOf(data.categoryId)
   product.description = String(data.description || '').trim()
   product.image = String(data.image || '').trim()
+  product.spicyLevel = spicyLevel
   product.price = price
   product.stock = stock
   writeStore(store)
@@ -302,6 +320,14 @@ function mockUpdateMerchantProductStatus(id, status) {
   product.status = next
   writeStore(store)
   return clone(product)
+}
+
+function mockDeleteMerchantProduct(id) {
+  const store = readStore()
+  const index = store.products.findIndex((item) => item.id === Number(id))
+  if (index < 0) throw fail('菜品不存在或已删除')
+  store.products.splice(index, 1)
+  writeStore(store)
 }
 
 /* -------------------------------- 订单 -------------------------------- */
@@ -434,6 +460,12 @@ export const updateMerchantProductStatus = (id, status) =>
   withFallback(
     () => request.put(`/merchant/products/${id}/status`, { status }),
     () => mockUpdateMerchantProductStatus(id, status)
+  )
+
+export const deleteMerchantProduct = (id) =>
+  withFallback(
+    () => request.delete(`/merchant/products/${id}`),
+    () => mockDeleteMerchantProduct(id)
   )
 
 export const getMerchantOrders = (params) =>

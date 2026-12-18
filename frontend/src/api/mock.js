@@ -140,22 +140,22 @@ const SHOPS = [
  * 演示数据额外附带 categoryName；真实接口下用 1-3 的种子分类名兜底，其余显示“分类 N”。
  */
 const PRODUCTS = [
-  { id: 1, shopId: 1, categoryId: 1, categoryName: '主食', name: '蛋炒饭', description: '粒粒分明，鸡蛋香浓郁', image: '', price: 12.0, stock: 100, sales: 320, status: 1 },
-  { id: 2, shopId: 1, categoryId: 1, categoryName: '主食', name: '牛肉面', description: '大块牛肉，汤浓味美', image: '', price: 15.0, stock: 80, sales: 210, status: 1 },
-  { id: 3, shopId: 1, categoryId: 2, categoryName: '小炒', name: '青椒肉丝', description: '家常下饭小炒，微辣', image: '', price: 16.0, stock: 60, sales: 180, status: 1 },
-  { id: 4, shopId: 1, categoryId: 2, categoryName: '小炒', name: '番茄炒蛋', description: '酸甜可口，老少皆宜', image: '', price: 13.0, stock: 70, sales: 260, status: 1 },
-  { id: 5, shopId: 1, categoryId: 3, categoryName: '饮品', name: '柠檬水', description: '清爽解腻，现泡柠檬', image: '', price: 5.0, stock: 200, sales: 400, status: 1 },
-  { id: 6, shopId: 2, categoryId: 4, categoryName: '香锅', name: '微辣香锅', description: '荤素自选，微辣不燥', image: '', price: 22.0, stock: 40, sales: 150, status: 1 },
-  { id: 7, shopId: 2, categoryId: 4, categoryName: '香锅', name: '中辣香锅', description: '经典辣度，越吃越香', image: '', price: 24.0, stock: 40, sales: 190, status: 1 },
-  { id: 8, shopId: 2, categoryId: 4, categoryName: '香锅', name: '特辣香锅', description: '重辣挑战，谨慎下单', image: '', price: 26.0, stock: 30, sales: 90, status: 1 },
-  { id: 9, shopId: 2, categoryId: 5, categoryName: '小吃', name: '炸鸡排', description: '现炸酥脆，配香锅刚好', image: '', price: 9.0, stock: 60, sales: 330, status: 1 },
-  { id: 10, shopId: 2, categoryId: 6, categoryName: '饮品', name: '冰可乐', description: '冰镇 500ml', image: '', price: 4.0, stock: 200, sales: 500, status: 1 },
-  { id: 11, shopId: 3, categoryId: 7, categoryName: '沙拉', name: '鸡胸肉沙拉', description: '高蛋白低脂肪，油醋汁', image: '', price: 18.0, stock: 30, sales: 120, status: 1 },
-  { id: 12, shopId: 3, categoryId: 7, categoryName: '沙拉', name: '牛油果沙拉', description: '牛油果配时蔬，饱腹感强', image: '', price: 21.0, stock: 20, sales: 80, status: 1 },
-  { id: 13, shopId: 3, categoryId: 8, categoryName: '三明治', name: '金枪鱼三明治', description: '全麦面包，现做现卖', image: '', price: 14.0, stock: 40, sales: 150, status: 1 },
-  { id: 14, shopId: 3, categoryId: 9, categoryName: '饮品', name: '燕麦拿铁', description: '燕麦奶低负担', image: '', price: 12.0, stock: 50, sales: 210, status: 1 },
-  { id: 15, shopId: 4, categoryId: 10, categoryName: '面食', name: '兰州拉面', description: '一清二白三红四绿', image: '', price: 10.0, stock: 100, sales: 600, status: 1 },
-  { id: 16, shopId: 4, categoryId: 10, categoryName: '面食', name: '凉拌面', description: '夏日限定，酸辣爽口', image: '', price: 12.0, stock: 60, sales: 240, status: 1 }
+  { id: 1, shopId: 1, categoryId: 1, categoryName: '主食', name: '蛋炒饭', description: '粒粒分明，鸡蛋香浓郁', image: '', price: 12.0, stock: 100, sales: 320, status: 1, spicyLevel: 0 },
+  { id: 2, shopId: 1, categoryId: 1, categoryName: '主食', name: '牛肉面', description: '大块牛肉，汤浓味美', image: '', price: 15.0, stock: 80, sales: 210, status: 1, spicyLevel: 1 },
+  { id: 3, shopId: 1, categoryId: 2, categoryName: '小炒', name: '青椒肉丝', description: '家常下饭小炒，微辣', image: '', price: 16.0, stock: 60, sales: 180, status: 1, spicyLevel: 1 },
+  { id: 4, shopId: 1, categoryId: 2, categoryName: '小炒', name: '番茄炒蛋', description: '酸甜可口，老少皆宜', image: '', price: 13.0, stock: 70, sales: 260, status: 1, spicyLevel: 0 },
+  { id: 5, shopId: 1, categoryId: 3, categoryName: '饮品', name: '柠檬水', description: '清爽解腻，现泡柠檬', image: '', price: 5.0, stock: 200, sales: 400, status: 1, spicyLevel: 0 },
+  { id: 6, shopId: 2, categoryId: 4, categoryName: '香锅', name: '微辣香锅', description: '荤素自选，微辣不燥', image: '', price: 22.0, stock: 40, sales: 150, status: 1, spicyLevel: 1 },
+  { id: 7, shopId: 2, categoryId: 4, categoryName: '香锅', name: '中辣香锅', description: '经典辣度，越吃越香', image: '', price: 24.0, stock: 40, sales: 190, status: 1, spicyLevel: 2 },
+  { id: 8, shopId: 2, categoryId: 4, categoryName: '香锅', name: '特辣香锅', description: '重辣挑战，谨慎下单', image: '', price: 26.0, stock: 30, sales: 90, status: 1, spicyLevel: 3 },
+  { id: 9, shopId: 2, categoryId: 5, categoryName: '小吃', name: '炸鸡排', description: '现炸酥脆，配香锅刚好', image: '', price: 9.0, stock: 60, sales: 330, status: 1, spicyLevel: 0 },
+  { id: 10, shopId: 2, categoryId: 6, categoryName: '饮品', name: '冰可乐', description: '冰镇 500ml', image: '', price: 4.0, stock: 200, sales: 500, status: 1, spicyLevel: 0 },
+  { id: 11, shopId: 3, categoryId: 7, categoryName: '沙拉', name: '鸡胸肉沙拉', description: '高蛋白低脂肪，油醋汁', image: '', price: 18.0, stock: 30, sales: 120, status: 1, spicyLevel: 0 },
+  { id: 12, shopId: 3, categoryId: 7, categoryName: '沙拉', name: '牛油果沙拉', description: '牛油果配时蔬，饱腹感强', image: '', price: 21.0, stock: 20, sales: 80, status: 1, spicyLevel: 0 },
+  { id: 13, shopId: 3, categoryId: 8, categoryName: '三明治', name: '金枪鱼三明治', description: '全麦面包，现做现卖', image: '', price: 14.0, stock: 40, sales: 150, status: 1, spicyLevel: 0 },
+  { id: 14, shopId: 3, categoryId: 9, categoryName: '饮品', name: '燕麦拿铁', description: '燕麦奶低负担', image: '', price: 12.0, stock: 50, sales: 210, status: 1, spicyLevel: 0 },
+  { id: 15, shopId: 4, categoryId: 10, categoryName: '面食', name: '兰州拉面', description: '一清二白三红四绿', image: '', price: 10.0, stock: 100, sales: 600, status: 1, spicyLevel: 1 },
+  { id: 16, shopId: 4, categoryId: 10, categoryName: '面食', name: '凉拌面', description: '夏日限定，酸辣爽口', image: '', price: 12.0, stock: 60, sales: 240, status: 1, spicyLevel: 2 }
 ]
 
 const findShop = (shopId) => SHOPS.find((shop) => shop.id === Number(shopId))
@@ -218,7 +218,7 @@ function pickRecommendations(message) {
 
   let list = base
   if (budget > 0) list = list.filter((product) => Number(product.price) <= budget)
-  if (avoidSpicy) list = list.filter((product) => !/辣/.test(product.name + product.description))
+  if (avoidSpicy) list = list.filter((product) => (product.spicyLevel ?? 0) === 0 && !/辣/.test(product.name + product.description))
   if (wantDrink) list = list.filter((product) => product.categoryName === '饮品')
   else if (wantLight) list = list.filter((product) => ['沙拉', '三明治'].includes(product.categoryName))
   else if (wantNoodle) list = list.filter((product) => product.name.includes('面'))
@@ -309,6 +309,7 @@ function toCartView(entry) {
       productId: product.id,
       productName: product.name,
       image: product.image,
+      spicyLevel: product.spicyLevel ?? 0,
       price: product.price,
       quantity: raw.quantity,
       subtotal,
@@ -414,7 +415,7 @@ function ensureOrderSeed() {
   writeOrders([
     {
       id: 1,
-      orderNo: 'MOCK202612040001',
+      orderNo: 'A12',
       shopId: 1,
       shopName: '一食堂·家常菜',
       totalAmount: 17.0,
@@ -428,8 +429,8 @@ function ensureOrderSeed() {
       createTime: created,
       payTime: paid,
       items: [
-        { id: 1, orderId: 1, productId: 1, productName: '蛋炒饭', productImage: '', price: 12.0, quantity: 1, subtotal: 12.0 },
-        { id: 2, orderId: 1, productId: 5, productName: '柠檬水', productImage: '', price: 5.0, quantity: 1, subtotal: 5.0 }
+        { id: 1, orderId: 1, productId: 1, productName: '蛋炒饭', productImage: '', spicyLevel: 0, price: 12.0, quantity: 1, subtotal: 12.0 },
+        { id: 2, orderId: 1, productId: 5, productName: '柠檬水', productImage: '', spicyLevel: 0, price: 5.0, quantity: 1, subtotal: 5.0 }
       ]
     }
   ])
@@ -437,6 +438,43 @@ function ensureOrderSeed() {
 
 function nextOrderId(orders) {
   return orders.reduce((max, order) => Math.max(max, order.id), 0) + 1
+}
+
+/**
+ * 分类名 -> 订单号字母前缀（与后端一致：主食A 小炒B 饮品C 汤粥D 沙拉轻食E 小吃炸物F）。
+ * 演示数据里出现的其它分类（小吃/沙拉/面食/套餐/香锅/三明治）就近或兜底映射。
+ */
+const CATEGORY_LETTER = {
+  主食: 'A',
+  小炒: 'B',
+  饮品: 'C',
+  汤粥: 'D',
+  沙拉轻食: 'E',
+  小吃炸物: 'F',
+  小吃: 'F',
+  沙拉: 'E',
+  面食: 'A',
+  套餐: 'G',
+  香锅: 'G',
+  三明治: 'H'
+}
+
+function letterOf(categoryName, categoryId) {
+  if (categoryName && CATEGORY_LETTER[categoryName]) return CATEGORY_LETTER[categoryName]
+  if (categoryId != null) {
+    const index = Number(categoryId) - 1
+    if (index >= 0 && index < 26) return String.fromCharCode(65 + index)
+  }
+  return 'X'
+}
+
+/** 订单号：字母 + 当日该分类序号（按天清零，序号从 1 开始） */
+function nextOrderNo(orders, letter) {
+  const today = new Date().toDateString()
+  const count = orders.filter(
+    (order) => new Date(order.createTime).toDateString() === today && String(order.orderNo || '').startsWith(letter)
+  ).length
+  return `${letter}${count + 1}`
 }
 
 export function mockCreateOrder(payload = {}) {
@@ -459,6 +497,10 @@ export function mockCreateOrder(payload = {}) {
   const storedOrders = readOrders()
   const id = nextOrderId(storedOrders)
 
+  const firstProduct = findProduct(entry.items[0].productId)
+  const firstCategoryName = firstProduct ? firstProduct.categoryName : null
+  const firstCategoryId = firstProduct ? firstProduct.categoryId : null
+
   let totalAmount = 0
   const items = entry.items.map((raw, index) => {
     const product = findProduct(raw.productId)
@@ -474,6 +516,7 @@ export function mockCreateOrder(payload = {}) {
       productId: product.id,
       productName: product.name,
       productImage: product.image,
+      spicyLevel: product.spicyLevel ?? 0,
       price: product.price,
       quantity: raw.quantity,
       subtotal
@@ -483,7 +526,7 @@ export function mockCreateOrder(payload = {}) {
   const deliveryFee = deliveryType === 'DELIVERY' ? round2(shop.deliveryFee || 0) : 0
   const order = {
     id,
-    orderNo: `MOCK${Date.now()}`,
+    orderNo: nextOrderNo(storedOrders, letterOf(firstCategoryName, firstCategoryId)),
     shopId,
     shopName: shop.shopName,
     totalAmount,

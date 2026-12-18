@@ -28,7 +28,17 @@
         <el-table-column label="菜品" min-width="220">
           <template #default="{ row }">
             <div v-for="item in row.items" :key="item.id" class="item-line">
-              <span class="item-name">{{ item.productName }}</span>
+              <span class="item-name">
+                {{ item.productName }}
+                <el-tag
+                  v-if="item.spicyLevel > 0"
+                  size="small"
+                  :type="spicyOf(item.spicyLevel).type"
+                  effect="plain"
+                >
+                  {{ spicyOf(item.spicyLevel).label }}
+                </el-tag>
+              </span>
               <span class="item-qty">× {{ item.quantity }}</span>
             </div>
             <div v-if="row.remark" class="remark">备注：{{ row.remark }}</div>
@@ -138,7 +148,21 @@
         </el-descriptions>
 
         <el-table :data="currentOrder.items" size="small" class="items-table">
-          <el-table-column prop="productName" label="菜品" min-width="120" />
+          <el-table-column prop="productName" label="菜品" min-width="120">
+            <template #default="{ row }">
+              <span class="item-name">
+                {{ row.productName }}
+                <el-tag
+                  v-if="row.spicyLevel > 0"
+                  size="small"
+                  :type="spicyOf(row.spicyLevel).type"
+                  effect="plain"
+                >
+                  {{ spicyOf(row.spicyLevel).label }}
+                </el-tag>
+              </span>
+            </template>
+          </el-table-column>
           <el-table-column prop="quantity" label="数量" width="60" align="center" />
           <el-table-column label="小计" width="90" align="right">
             <template #default="{ row }">¥{{ formatMoney(row.subtotal) }}</template>
@@ -198,6 +222,17 @@ const activeStatus = ref(
 
 const detailVisible = ref(false)
 const currentOrder = ref(null)
+
+const SPICY_LEVELS = [
+  { value: 0, label: '不辣', type: 'info' },
+  { value: 1, label: '微辣', type: 'success' },
+  { value: 2, label: '中辣', type: 'warning' },
+  { value: 3, label: '超辣', type: 'danger' }
+]
+
+function spicyOf(level) {
+  return SPICY_LEVELS.find((item) => item.value === Number(level)) || SPICY_LEVELS[0]
+}
 
 const hint = computed(() => {
   if (isDemoMode()) return '演示模式：订单为本地假数据，接单/拒单/制作/完成只改变本地状态'
@@ -372,6 +407,15 @@ onMounted(loadOrders)
   gap: 12px;
   font-size: 13px;
   color: #606266;
+}
+.item-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .item-qty {
   color: #909399;

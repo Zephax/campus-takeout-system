@@ -71,7 +71,12 @@
             </div>
 
             <div class="info">
-              <div class="name" @click="openDetail(product)">{{ product.name }}</div>
+              <div class="name" @click="openDetail(product)">
+                {{ product.name }}
+                <el-tag v-if="product.spicyLevel > 0" size="small" :type="spicyOf(product.spicyLevel).type" effect="plain">
+                  {{ spicyOf(product.spicyLevel).label }}
+                </el-tag>
+              </div>
               <div class="desc">{{ product.description || '暂无描述' }}</div>
               <div class="sales">月售 {{ product.sales || 0 }} · 库存 {{ product.stock ?? 0 }}</div>
             </div>
@@ -113,7 +118,18 @@
 
     <el-dialog v-model="detailVisible" :title="currentProduct?.name || '菜品详情'" width="420px">
       <template v-if="currentProduct">
-        <div class="dialog-price">¥{{ formatMoney(currentProduct.price) }}</div>
+        <div class="dialog-price">
+          ¥{{ formatMoney(currentProduct.price) }}
+          <el-tag
+            v-if="currentProduct.spicyLevel > 0"
+            size="small"
+            :type="spicyOf(currentProduct.spicyLevel).type"
+            effect="plain"
+            class="dialog-spicy"
+          >
+            {{ spicyOf(currentProduct.spicyLevel).label }}
+          </el-tag>
+        </div>
         <p class="dialog-desc">{{ currentProduct.description || '暂无描述' }}</p>
         <p class="dialog-meta">
           月售 {{ currentProduct.sales || 0 }} · 库存 {{ currentProduct.stock ?? 0 }}
@@ -150,6 +166,17 @@ import { formatMoney } from '@/utils/format'
  * 这里优先使用菜品自带的 categoryName（演示数据），真实接口用种子分类名兜底。
  */
 const CATEGORY_NAME_HINTS = { 1: '主食', 2: '小炒', 3: '饮品' }
+
+const SPICY_LEVELS = [
+  { value: 0, label: '不辣', type: 'info' },
+  { value: 1, label: '微辣', type: 'success' },
+  { value: 2, label: '中辣', type: 'warning' },
+  { value: 3, label: '超辣', type: 'danger' }
+]
+
+function spicyOf(level) {
+  return SPICY_LEVELS.find((item) => item.value === Number(level)) || SPICY_LEVELS[0]
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -372,6 +399,10 @@ onMounted(loadData)
   min-width: 0;
 }
 .name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
@@ -433,9 +464,15 @@ onMounted(loadData)
   font-weight: 600;
 }
 .dialog-price {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: #f56c6c;
   font-size: 22px;
   font-weight: 600;
+}
+.dialog-spicy {
+  flex-shrink: 0;
 }
 .dialog-desc {
   color: #606266;

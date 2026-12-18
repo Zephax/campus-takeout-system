@@ -30,6 +30,15 @@
                 <div class="rec-main">
                   <div class="rec-name">
                     {{ product.name }}
+                    <el-tag
+                      v-if="product.spicyLevel > 0"
+                      size="small"
+                      :type="spicyOf(product.spicyLevel).type"
+                      effect="plain"
+                      class="rec-spicy"
+                    >
+                      {{ spicyOf(product.spicyLevel).label }}
+                    </el-tag>
                     <span v-if="product.shopName" class="rec-shop">{{ product.shopName }}</span>
                   </div>
                   <div v-if="product.rating" class="rec-rating">
@@ -151,6 +160,7 @@ function normalizeProducts(result) {
       image: item.image || '',
       rating: item.rating ?? null,
       reviewCount: item.reviewCount ?? null,
+      spicyLevel: item.spicyLevel ?? 0,
       quantity: item.quantity || 1
     }))
     .filter((item) => item.id)
@@ -174,6 +184,17 @@ function finishAssistant(message, result) {
   message.products = normalizeProducts(result)
   message.clarify = result?.clarify === true
   llmAvailable.value = result?.llmAvailable ?? null
+}
+
+const SPICY_LEVELS = [
+  { value: 0, label: '不辣', type: 'info' },
+  { value: 1, label: '微辣', type: 'success' },
+  { value: 2, label: '中辣', type: 'warning' },
+  { value: 3, label: '超辣', type: 'danger' }
+]
+
+function spicyOf(level) {
+  return SPICY_LEVELS.find((item) => item.value === Number(level)) || SPICY_LEVELS[0]
 }
 
 async function send(preset) {
@@ -406,8 +427,15 @@ onMounted(restoreLastSession)
   min-width: 0;
 }
 .rec-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
   font-weight: 600;
   font-size: 13px;
+}
+.rec-spicy {
+  flex-shrink: 0;
 }
 .rec-shop {
   margin-left: 6px;

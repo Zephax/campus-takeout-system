@@ -97,9 +97,9 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { chat, chatStream } from '@/api/ai'
+import { chat, chatStream, listAiSessions, getSessionMessages } from '@/api/ai'
 import { addCartItem } from '@/api/cart'
 import { apiStatus } from '@/api/mock'
 import { isDemoMode } from '@/utils/demo'
@@ -263,6 +263,41 @@ function resetChat() {
   input.value = ''
   sessionId.value = genSessionId()
 }
+
+/**
+ * 进入页面时自动恢复最近一次会话：沿用原 sessionId（多轮上下文连续），
+ * 推荐卡片与澄清 chips 一并还原。演示模式/无历史/接口异常均保持欢迎语。
+ */
+async function restoreLastSession() {
+  if (isDemoMode()) return
+  try {
+    const sessions = await listAiSessions(1)
+    const latest = sessions?.[0]
+    if (!latest?.sessionId) return
+    const history = await getSessionMessages(latest.sessionId)
+    if (!Array.isArray(history) || history.length === 0) return
+
+    const restored = history.map((msg) => {
+      if (msg.role === 'user') {
+        return { role: 'user', text: msg.content || '' }
+      }
+      return {
+        role: 'assistant',
+        text: msg.content || '',
+        products: normalizeProducts({ products: msg.products }),
+        clarify: msg.clarify === true
+      }
+    })
+    messages.value = restored
+    sessionId.value = latest.sessionId
+    llmAvailable.value = null
+    scrollToBottom()
+  } catch (error) {
+    // 恢复失败不影响聊天：保留欢迎语与全新会话
+  }
+}
+
+onMounted(restoreLastSession)
 </script>
 
 <style scoped>

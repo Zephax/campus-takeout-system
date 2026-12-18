@@ -37,7 +37,18 @@
         <div class="order-body">
           <div class="items">
             <div v-for="item in order.items" :key="item.id" class="item-line">
-              <span class="item-name">{{ item.productName }} × {{ item.quantity }}</span>
+              <span class="item-name">
+                {{ item.productName }}
+                <el-tag
+                  v-if="item.spicyLevel > 0"
+                  size="small"
+                  :type="spicyOf(item.spicyLevel).type"
+                  effect="plain"
+                >
+                  {{ spicyOf(item.spicyLevel).label }}
+                </el-tag>
+                <span class="item-count">× {{ item.quantity }}</span>
+              </span>
               <span class="item-sub">¥{{ formatMoney(item.subtotal) }}</span>
             </div>
             <div class="order-meta">
@@ -97,7 +108,21 @@
         </el-descriptions>
 
         <el-table :data="currentOrder.items" size="small" class="items-table">
-          <el-table-column prop="productName" label="菜品" min-width="120" />
+          <el-table-column prop="productName" label="菜品" min-width="120">
+            <template #default="{ row }">
+              <span class="item-name">
+                {{ row.productName }}
+                <el-tag
+                  v-if="row.spicyLevel > 0"
+                  size="small"
+                  :type="spicyOf(row.spicyLevel).type"
+                  effect="plain"
+                >
+                  {{ spicyOf(row.spicyLevel).label }}
+                </el-tag>
+              </span>
+            </template>
+          </el-table-column>
           <el-table-column prop="quantity" label="数量" width="60" align="center" />
           <el-table-column label="小计" width="90" align="right">
             <template #default="{ row }">¥{{ formatMoney(row.subtotal) }}</template>
@@ -161,6 +186,18 @@ const loading = ref(true)
 const paying = ref(0)
 const detailVisible = ref(false)
 const currentOrder = ref(null)
+
+const SPICY_LEVELS = [
+  { value: 0, label: '不辣', type: 'info' },
+  { value: 1, label: '微辣', type: 'success' },
+  { value: 2, label: '中辣', type: 'warning' },
+  { value: 3, label: '超辣', type: 'danger' }
+]
+
+function spicyOf(level) {
+  return SPICY_LEVELS.find((item) => item.value === Number(level)) || SPICY_LEVELS[0]
+}
+
 const activeStatus = ref(
   statusTabs.some((tab) => tab.value === route.query.status) ? String(route.query.status) : 'ALL'
 )
@@ -350,9 +387,16 @@ onMounted(loadOrders)
   font-size: 13px;
 }
 .item-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.item-count {
+  flex-shrink: 0;
+  color: #909399;
 }
 .item-sub {
   color: #909399;

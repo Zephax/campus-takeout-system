@@ -21,6 +21,15 @@
                 <div class="rec-main">
                   <div class="rec-name">
                     {{ product.name }}
+                    <el-tag
+                      v-if="product.spicyLevel > 0"
+                      size="small"
+                      :type="spicyOf(product.spicyLevel).type"
+                      effect="plain"
+                      class="rec-spicy"
+                    >
+                      {{ spicyOf(product.spicyLevel).label }}
+                    </el-tag>
                     <span v-if="product.shopName" class="rec-shop">{{ product.shopName }}</span>
                   </div>
                   <div class="rec-desc">{{ product.reason || product.description || '推荐菜品' }}</div>
@@ -129,9 +138,21 @@ function normalizeProducts(result) {
       price: item.price,
       shopName: item.shopName || '',
       description: item.description || '',
-      reason: item.reason || ''
+      reason: item.reason || '',
+      spicyLevel: item.spicyLevel ?? 0
     }))
     .filter((item) => item.id)
+}
+
+const SPICY_LEVELS = [
+  { value: 0, label: '不辣', type: 'info' },
+  { value: 1, label: '微辣', type: 'success' },
+  { value: 2, label: '中辣', type: 'warning' },
+  { value: 3, label: '超辣', type: 'danger' }
+]
+
+function spicyOf(level) {
+  return SPICY_LEVELS.find((item) => item.value === Number(level)) || SPICY_LEVELS[0]
 }
 
 async function send(preset) {
@@ -274,8 +295,15 @@ function resetChat() {
   min-width: 0;
 }
 .rec-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
   font-weight: 600;
   font-size: 13px;
+}
+.rec-spicy {
+  flex-shrink: 0;
 }
 .rec-shop {
   margin-left: 6px;

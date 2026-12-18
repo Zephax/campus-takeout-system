@@ -50,6 +50,24 @@
 | GET | /api/shops/{id}/products | 指定店铺菜品列表 |
 | GET | /api/products/{id} | 菜品详情 |
 
+菜品对象字段：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `id` | Long | 菜品 id |
+| `shopId` | Long | 所属店铺 id |
+| `categoryId` | Long | 所属分类 id |
+| `name` | String | 菜品名称 |
+| `description` | String | 菜品介绍 |
+| `image` | String | 图片地址（dataURL 或文件地址） |
+| `spicyLevel` | Integer | 辣度：0 不辣（默认）1 微辣 2 中辣 3 超辣 |
+| `price` | BigDecimal | 价格 |
+| `stock` | Integer | 库存 |
+| `sales` | Integer | 累计销量 |
+| `status` | Integer | 状态：1 上架 0 下架 |
+
+> 新增/修改菜品时传入 `spicyLevel`；不传默认 0（不辣），后端会校验取值仅在 0-3 之间。
+
 ### 购物车
 
 | 方法 | 路径 | 说明 |
@@ -77,6 +95,7 @@
 | POST | /api/merchant/products | 新增菜品 |
 | PUT | /api/merchant/products/{id} | 修改菜品 |
 | PUT | /api/merchant/products/{id}/status | 菜品上下架 |
+| DELETE | /api/merchant/products/{id} | 删除菜品（物理删除，订单明细用快照不受影响，购物车引用同步清理） |
 | GET | /api/merchant/orders | 商家订单列表 |
 | POST | /api/merchant/orders/{id}/accept | 接单 |
 | POST | /api/merchant/orders/{id}/reject | 拒单 |

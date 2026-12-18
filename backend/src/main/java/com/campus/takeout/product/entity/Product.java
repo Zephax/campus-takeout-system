@@ -1,6 +1,7 @@
 package com.campus.takeout.product.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -22,6 +23,18 @@ public class Product {
     /** 状态：0 下架 */
     public static final int STATUS_OFF_SHELF = 0;
 
+    /** 辣度：0 不辣 */
+    public static final int SPICY_NONE = 0;
+
+    /** 辣度：1 微辣 */
+    public static final int SPICY_MILD = 1;
+
+    /** 辣度：2 中辣 */
+    public static final int SPICY_MEDIUM = 2;
+
+    /** 辣度：3 超辣 */
+    public static final int SPICY_HOT = 3;
+
     @TableId(type = IdType.AUTO)
     private Long id;
 
@@ -35,6 +48,9 @@ public class Product {
 
     private String image;
 
+    /** 辣度：0不辣 1微辣 2中辣 3超辣，默认 0 */
+    private Integer spicyLevel;
+
     /** 单价，金额一律用 BigDecimal */
     private BigDecimal price;
 
@@ -45,6 +61,10 @@ public class Product {
 
     /** 1 上架 0 下架 */
     private Integer status;
+
+    /** 分类名称：非表字段，列表联查填充，仅用于展示 */
+    @TableField(exist = false)
+    private String categoryName;
 
     private LocalDateTime createTime;
 

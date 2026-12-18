@@ -5,6 +5,8 @@ import com.campus.takeout.ai.dto.AiChatResponse;
 import com.campus.takeout.ai.dto.AiDescriptionRequest;
 import com.campus.takeout.ai.dto.AiDescriptionResponse;
 import com.campus.takeout.ai.dto.AiRecommendRequest;
+import com.campus.takeout.ai.dto.AiSessionMessage;
+import com.campus.takeout.ai.dto.AiSessionSummary;
 import com.campus.takeout.ai.service.AiService;
 import com.campus.takeout.common.Result;
 import com.campus.takeout.security.AuthInterceptor;
@@ -13,12 +15,17 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.util.List;
 
 /**
  * AI 点餐接口。完整路径带 context-path，例如 POST /api/ai/chat。
@@ -60,6 +67,21 @@ public class AiController {
     @PostMapping("/recommend")
     public Result<AiChatResponse> recommend(@Valid @RequestBody AiRecommendRequest request) {
         return Result.ok(aiService.recommend(request));
+    }
+
+    @Operation(summary = "AI 会话列表（按最近消息倒序，供恢复历史对话）")
+    @GetMapping("/sessions")
+    public Result<List<AiSessionSummary>> sessions(@RequestAttribute(AuthInterceptor.ATTR_USER_ID) Long userId,
+                                                   @RequestParam(defaultValue = "20") Integer limit) {
+        return Result.ok(aiService.listSessions(userId, limit));
+    }
+
+    @Operation(summary = "AI 会话消息（正序，最近 50 条）")
+    @GetMapping("/sessions/{sessionId}/messages")
+    public Result<List<AiSessionMessage>> sessionMessages(
+            @RequestAttribute(AuthInterceptor.ATTR_USER_ID) Long userId,
+            @PathVariable String sessionId) {
+        return Result.ok(aiService.getSessionMessages(userId, sessionId));
     }
 
     @Operation(summary = "生成菜品介绍（模型不可用时用模板）")

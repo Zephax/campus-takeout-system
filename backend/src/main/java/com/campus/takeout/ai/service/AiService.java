@@ -9,6 +9,8 @@ import com.campus.takeout.ai.dto.AiDescriptionResponse;
 import com.campus.takeout.ai.dto.AiIntent;
 import com.campus.takeout.ai.dto.AiRecommendation;
 import com.campus.takeout.ai.dto.AiRecommendRequest;
+import com.campus.takeout.ai.dto.AiSessionMessage;
+import com.campus.takeout.ai.dto.AiSessionSummary;
 import com.campus.takeout.ai.entity.AiChatLog;
 import com.campus.takeout.ai.mapper.AiChatLogMapper;
 import com.campus.takeout.ai.mapper.AiReviewMapper;
@@ -18,6 +20,7 @@ import com.campus.takeout.product.entity.Product;
 import com.campus.takeout.product.mapper.ProductMapper;
 import com.campus.takeout.shop.entity.Shop;
 import com.campus.takeout.shop.mapper.ShopMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,6 +32,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -51,6 +55,13 @@ public class AiService {
     private static final int MAX_LIMIT = 5;
     /** 一次最多取 200 条在售菜品参与打分，避免全表扫描与内存放大 */
     private static final int MAX_CANDIDATE_POOL = 200;
+
+    /** 会话消息恢复上限（正序返回最近 50 条） */
+    private static final int SESSION_MESSAGE_LIMIT = 50;
+
+    /** 会话列表默认/上限条数 */
+    private static final int DEFAULT_SESSION_LIMIT = 20;
+    private static final int MAX_SESSION_LIMIT = 50;
 
     /** 澄清追问文案变体，按会话历史条数轮换，避免连续追问重复 */
     private static final List<String> CLARIFY_TEXTS = List.of(
@@ -97,7 +108,7 @@ public class AiService {
             response.setIntentSource(resolved.source());
         }
         response.setSessionId(request.getSessionId());
-        saveHistory(userId, request.getSessionId(), request.getMessage(), response.getReply());
+        saveHistory(userId, request.getSessionId(), request.getMessage(), response);
         return response;
     }
 
@@ -123,7 +134,7 @@ public class AiService {
             }
             response.setSessionId(request.getSessionId());
             // 先写历史再发 done：done 送达即表示本轮已入库，避免客户端回退重发造成重复历史
-            saveHistory(userId, request.getSessionId(), request.getMessage(), response.getReply());
+            saveHistory(userId, request.getSessionId(), request.getMessage(), response);
             sendEvent(emitter, "done", response);
         } catch (Exception e) {
             log.warn("AI 流式对话异常：{}", e.getMessage());
@@ -339,25 +350,94 @@ public class AiService {
         return history;
     }
 
-    private void saveHistory(Long userId, String sessionId, String userMessage, String reply) {
+    private void saveHistory(Long userId, String sessionId, String userMessage, AiChatResponse response) {
         if (userId == null || !StringUtils.hasText(sessionId)) {
             return;
         }
         try {
-            chatLogMapper.insert(toLog(userId, sessionId, "user", userMessage));
-            chatLogMapper.insert(toLog(userId, sessionId, "assistant", reply));
+            chatLogMapper.insert(toLog(userId, sessionId, "user", userMessage, null));
+            chatLogMapper.insert(toLog(userId, sessionId, "assistant", response.getReply(), buildMeta(response)));
         } catch (Exception e) {
             log.warn("AI 对话历史写入失败：{}", e.getMessage());
         }
     }
 
-    private AiChatLog toLog(Long userId, String sessionId, String role, String content) {
+    private AiChatLog toLog(Long userId, String sessionId, String role, String content, String meta) {
         AiChatLog log = new AiChatLog();
         log.setUserId(userId);
         log.setSessionId(sessionId);
         log.setRole(role);
         log.setContent(content);
+        log.setMeta(meta);
         return log;
+    }
+
+    /** 助手消息附加数据：推荐卡片与澄清标记，供会话恢复使用；序列化失败降级 null */
+    private String buildMeta(AiChatResponse response) {
+        try {
+            Map<String, Object> meta = new LinkedHashMap<>();
+            meta.put("products", response.getProducts() == null ? List.of() : response.getProducts());
+            meta.put("clarify", response.isClarify());
+            return objectMapper.writeValueAsString(meta);
+        } catch (Exception e) {
+            log.debug("AI 会话 meta 序列化失败：{}", e.getMessage());
+            return null;
+        }
+    }
+
+    /** 会话摘要列表（最近消息倒序），供前端恢复最近会话 */
+    public List<AiSessionSummary> listSessions(Long userId, Integer limit) {
+        if (userId == null) {
+            return List.of();
+        }
+        int size = limit == null ? DEFAULT_SESSION_LIMIT : Math.max(1, Math.min(limit, MAX_SESSION_LIMIT));
+        List<AiSessionSummary> sessions = new ArrayList<>();
+        for (AiChatLogMapper.SessionRow row : chatLogMapper.selectSessionSummaries(userId, size)) {
+            AiSessionSummary summary = new AiSessionSummary();
+            summary.setSessionId(row.sessionId());
+            summary.setLastMessage(row.content());
+            summary.setLastTime(row.createTime());
+            summary.setMessageCount(row.messageCount());
+            sessions.add(summary);
+        }
+        return sessions;
+    }
+
+    /** 会话消息（正序，最近 SESSION_MESSAGE_LIMIT 条）；meta 解析容错，坏数据按纯文本恢复 */
+    public List<AiSessionMessage> getSessionMessages(Long userId, String sessionId) {
+        if (userId == null || !StringUtils.hasText(sessionId)) {
+            return List.of();
+        }
+        List<AiChatLog> logs = chatLogMapper.selectRecentMessages(userId, sessionId, SESSION_MESSAGE_LIMIT);
+        List<AiSessionMessage> messages = new ArrayList<>(logs.size());
+        for (AiChatLog log : logs) {
+            AiSessionMessage message = new AiSessionMessage();
+            message.setRole(log.getRole());
+            message.setContent(log.getContent());
+            message.setCreateTime(log.getCreateTime());
+            parseMeta(log.getMeta(), message);
+            messages.add(message);
+        }
+        return messages;
+    }
+
+    /** 解析助手消息 meta（products/clarify）；为空或坏 JSON 时保持纯文本 */
+    private void parseMeta(String meta, AiSessionMessage message) {
+        if (!StringUtils.hasText(meta)) {
+            return;
+        }
+        try {
+            JsonNode node = objectMapper.readTree(meta);
+            message.setClarify(node.path("clarify").asBoolean(false));
+            JsonNode productsNode = node.path("products");
+            if (productsNode.isArray()) {
+                for (JsonNode item : productsNode) {
+                    message.getProducts().add(objectMapper.treeToValue(item, AiRecommendation.class));
+                }
+            }
+        } catch (Exception e) {
+            log.debug("AI 会话 meta 解析失败，按纯文本恢复：{}", e.getMessage());
+        }
     }
 
     private List<Product> queryCandidates(AiIntent intent, Long shopId, boolean ignoreBudget) {

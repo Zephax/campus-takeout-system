@@ -18,7 +18,7 @@
     </el-result>
 
     <template v-else>
-      <el-card class="shop-header" shadow="never">
+      <el-card class="shop-header tech-card" shadow="never">
         <div class="header-main">
           <div class="logo">{{ (shop.shopName || '店').slice(0, 1) }}</div>
           <div class="meta">
@@ -51,7 +51,7 @@
         />
       </el-card>
 
-      <el-card class="menu" shadow="never">
+      <el-card class="menu tech-card" shadow="never">
         <el-tabs v-model="activeCategory">
           <el-tab-pane label="全部" name="all" />
           <el-tab-pane v-for="category in categories" :key="category.id" :label="category.name" :name="String(category.id)" />
@@ -82,7 +82,7 @@
             </div>
 
             <div class="buy">
-              <div class="price">¥{{ formatMoney(product.price) }}</div>
+              <div class="price mono">¥{{ formatMoney(product.price) }}</div>
               <div class="stepper">
                 <el-input-number
                   v-model="quantities[product.id]"
@@ -94,11 +94,13 @@
                 <el-button
                   type="primary"
                   size="small"
+                  circle
                   :loading="addingId === product.id"
                   :disabled="!canOrder || (product.stock || 0) < 1"
+                  title="加入购物车"
                   @click="handleAdd(product)"
                 >
-                  加入购物车
+                  <el-icon><Plus /></el-icon>
                 </el-button>
               </div>
             </div>
@@ -110,7 +112,7 @@
         <div class="cart-info">
           <el-icon><ShoppingCart /></el-icon>
           <span>已选 {{ cart.totalQuantity }} 件</span>
-          <span class="amount">¥{{ formatMoney(cart.totalAmount) }}</span>
+          <span class="amount mono">¥{{ formatMoney(cart.totalAmount) }}</span>
         </div>
         <el-button type="primary" @click="goCart">去结算</el-button>
       </div>
@@ -118,7 +120,7 @@
 
     <el-dialog v-model="detailVisible" :title="currentProduct?.name || '菜品详情'" width="420px">
       <template v-if="currentProduct">
-        <div class="dialog-price">
+        <div class="dialog-price mono">
           ¥{{ formatMoney(currentProduct.price) }}
           <el-tag
             v-if="currentProduct.spicyLevel > 0"
@@ -154,7 +156,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Location, ShoppingCart } from '@element-plus/icons-vue'
+import { Location, Plus, ShoppingCart } from '@element-plus/icons-vue'
 import { getShopDetail, getShopProducts } from '@/api/shop'
 import { addCartItem, getCart } from '@/api/cart'
 import { apiStatus } from '@/api/mock'
@@ -303,9 +305,10 @@ onMounted(loadData)
   margin-top: 12px;
   padding: 16px;
   background: #fff;
-  border-radius: 4px;
+  border-radius: 14px;
 }
 .shop-header {
+  position: relative;
   margin-top: 12px;
 }
 .header-main {
@@ -315,14 +318,16 @@ onMounted(loadData)
 .logo {
   width: 64px;
   height: 64px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #409eff, #67c23a);
+  border-radius: 14px;
+  background: var(--grad-brand);
   color: #fff;
   font-size: 28px;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(255, 138, 0, 0.3);
 }
 .meta {
   min-width: 0;
@@ -335,10 +340,11 @@ onMounted(loadData)
 .name-line h2 {
   margin: 0;
   font-size: 20px;
+  color: var(--text-primary);
 }
 .desc {
   margin: 6px 0 10px;
-  color: #909399;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 .tags {
@@ -351,7 +357,7 @@ onMounted(loadData)
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #606266;
+  color: var(--text-regular);
   font-size: 12px;
 }
 .closed-tip {
@@ -361,6 +367,36 @@ onMounted(loadData)
   margin-top: 16px;
   margin-bottom: 80px;
 }
+/* 分类页签：胶囊化，选中态浅黄底橙字 */
+.menu :deep(.el-tabs__header) {
+  margin-bottom: 14px;
+}
+.menu :deep(.el-tabs__nav-wrap::after) {
+  display: none;
+}
+.menu :deep(.el-tabs__active-bar) {
+  display: none;
+}
+.menu :deep(.el-tabs__item) {
+  height: 34px;
+  line-height: 34px;
+  padding: 0 16px;
+  margin-right: 8px;
+  border-radius: 999px;
+  background: #f6f4f0;
+  color: var(--text-regular);
+  font-size: 13px;
+  transition: all 0.2s ease;
+}
+.menu :deep(.el-tabs__item:hover) {
+  color: var(--brand-primary);
+}
+.menu :deep(.el-tabs__item.is-active) {
+  background: var(--side-active-bg);
+  color: var(--brand-primary);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px #ffd8a8 inset;
+}
 .product-list {
   display: flex;
   flex-direction: column;
@@ -368,8 +404,17 @@ onMounted(loadData)
 .product-item {
   display: flex;
   gap: 14px;
-  padding: 14px 4px;
+  padding: 14px 12px;
+  border-radius: 12px;
   border-bottom: 1px solid #f2f3f5;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+.product-item:hover {
+  background: #fffaf2;
+  box-shadow:
+    0 0 0 1px #ffd8a8 inset,
+    0 6px 16px rgba(255, 122, 0, 0.08);
+  border-bottom-color: transparent;
 }
 .product-item:last-child {
   border-bottom: none;
@@ -408,7 +453,7 @@ onMounted(loadData)
   cursor: pointer;
 }
 .name:hover {
-  color: #409eff;
+  color: var(--brand-primary);
 }
 .desc {
   margin: 4px 0;
@@ -419,7 +464,7 @@ onMounted(loadData)
   white-space: nowrap;
 }
 .sales {
-  color: #c0c4cc;
+  color: var(--brand-primary-strong);
   font-size: 12px;
 }
 .buy {
@@ -431,7 +476,7 @@ onMounted(loadData)
   margin-left: auto;
 }
 .price {
-  color: #f56c6c;
+  color: var(--brand-price);
   font-weight: 600;
   font-size: 16px;
 }
@@ -448,9 +493,12 @@ onMounted(loadData)
   align-items: center;
   justify-content: space-between;
   padding: 12px 20px;
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.08);
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: 14px;
+  border: 1px solid #ffe3c2;
+  box-shadow: 0 -2px 16px rgba(255, 122, 0, 0.12);
 }
 .cart-info {
   display: flex;
@@ -459,7 +507,7 @@ onMounted(loadData)
   color: #606266;
 }
 .amount {
-  color: #f56c6c;
+  color: var(--brand-price);
   font-size: 18px;
   font-weight: 600;
 }
@@ -467,7 +515,7 @@ onMounted(loadData)
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #f56c6c;
+  color: var(--brand-price);
   font-size: 22px;
   font-weight: 600;
 }

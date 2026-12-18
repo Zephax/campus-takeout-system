@@ -17,7 +17,7 @@
       <el-tab-pane v-for="tab in statusTabs" :key="tab.value" :label="tab.label" :name="tab.value" />
     </el-tabs>
 
-    <el-card shadow="never">
+    <el-card shadow="never" class="tech-card">
       <el-table v-loading="loading" :data="orders" row-key="id" empty-text="暂无相关订单">
         <el-table-column label="订单号 / 下单时间" min-width="180">
           <template #default="{ row }">
@@ -55,7 +55,7 @@
         </el-table-column>
         <el-table-column label="实付" width="100" align="right">
           <template #default="{ row }">
-            <span class="amount">¥{{ formatMoney(row.payAmount) }}</span>
+            <span class="amount mono">¥{{ formatMoney(row.payAmount) }}</span>
           </template>
         </el-table-column>
         <el-table-column label="状态" width="110" align="center">
@@ -69,21 +69,29 @@
           <template #default="{ row }">
             <template v-if="row.orderStatus === 'PENDING_ACCEPT' && !row.acceptTime">
               <el-button
-                link
+                size="small"
                 type="primary"
+                plain
                 :loading="actingId === row.id"
                 @click="handleAccept(row)"
               >
                 接单
               </el-button>
-              <el-button link type="danger" :loading="actingId === row.id" @click="handleReject(row)">
+              <el-button
+                size="small"
+                type="danger"
+                plain
+                :loading="actingId === row.id"
+                @click="handleReject(row)"
+              >
                 拒单
               </el-button>
             </template>
             <el-button
               v-else-if="row.orderStatus === 'PENDING_ACCEPT'"
-              link
+              size="small"
               type="primary"
+              plain
               :loading="actingId === row.id"
               @click="handlePrepare(row)"
             >
@@ -91,14 +99,15 @@
             </el-button>
             <el-button
               v-else-if="row.orderStatus === 'PREPARING'"
-              link
+              size="small"
               type="success"
+              plain
               :loading="actingId === row.id"
               @click="handleComplete(row)"
             >
               完成
             </el-button>
-            <el-button link @click="openDetail(row)">详情</el-button>
+            <el-button size="small" @click="openDetail(row)">详情</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -173,7 +182,7 @@
           <div class="line"><span>商品金额</span><span>¥{{ formatMoney(currentOrder.totalAmount) }}</span></div>
           <div class="line"><span>配送费</span><span>¥{{ formatMoney(currentOrder.deliveryFee) }}</span></div>
           <div class="line total">
-            <span>实付金额</span><span class="pay">¥{{ formatMoney(currentOrder.payAmount) }}</span>
+            <span>实付金额</span><span class="pay mono">¥{{ formatMoney(currentOrder.payAmount) }}</span>
           </div>
         </div>
       </template>
@@ -392,6 +401,35 @@ onMounted(loadOrders)
 .status-tabs {
   margin-bottom: 4px;
 }
+.status-tabs :deep(.el-tabs__header) {
+  margin-bottom: 16px;
+}
+.status-tabs :deep(.el-tabs__nav-wrap::after) {
+  display: none;
+}
+.status-tabs :deep(.el-tabs__active-bar) {
+  display: none;
+}
+/* 状态页签胶囊化 */
+.status-tabs :deep(.el-tabs__item) {
+  height: 34px;
+  line-height: 34px;
+  padding: 0 18px;
+  margin-right: 8px;
+  border-radius: 999px;
+  background: #f4f7fe;
+  color: var(--text-regular);
+  font-size: 13px;
+  transition: all 0.2s ease;
+}
+.status-tabs :deep(.el-tabs__item:hover) {
+  color: var(--brand-primary);
+}
+.status-tabs :deep(.el-tabs__item.is-active) {
+  background: var(--grad-brand-btn);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(255, 122, 0, 0.3);
+}
 .order-no {
   font-size: 13px;
   color: #303133;
@@ -447,9 +485,10 @@ onMounted(loadOrders)
 }
 .detail-amounts {
   margin-top: 16px;
-  padding: 12px 16px;
-  background: #fafafa;
-  border-radius: 8px;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, #fffbf5 0%, #fff3e3 100%);
+  border: 1px solid #ffe3c2;
+  border-radius: 12px;
 }
 .line {
   display: flex;

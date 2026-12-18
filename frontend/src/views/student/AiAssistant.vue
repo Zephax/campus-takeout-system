@@ -393,7 +393,7 @@ onMounted(loadShopOptions)
   flex: 1;
   overflow-y: auto;
   padding: 16px 20px;
-  background: #fafbfc;
+  background: #faf9f7;
 }
 .msg {
   display: flex;
@@ -407,29 +407,46 @@ onMounted(loadShopOptions)
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: #409eff;
+  background: linear-gradient(135deg, #00e5ff, #2d7df6);
   color: #fff;
   font-size: 13px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-shadow:
+    0 0 0 3px rgba(0, 229, 255, 0.16),
+    0 0 14px rgba(0, 229, 255, 0.45);
 }
 .msg.user .avatar {
-  background: #67c23a;
+  background: var(--grad-brand);
+  box-shadow:
+    0 0 0 3px rgba(255, 138, 0, 0.16),
+    0 0 14px rgba(255, 138, 0, 0.35);
 }
 .bubble {
   max-width: 76%;
   padding: 10px 14px;
   background: #fff;
   border: 1px solid #ebeef5;
-  border-radius: 10px;
+  border-radius: 14px;
   font-size: 14px;
   line-height: 1.6;
+  box-shadow: 0 2px 8px rgba(120, 80, 20, 0.05);
 }
+/* AI 气泡：浅灰底、靠头像一侧小圆角 */
+.msg.assistant .bubble {
+  background: #f6f7f9;
+  border-color: #eceef2;
+  border-top-left-radius: 4px;
+}
+/* 用户气泡：橙黄渐变 + 白字 */
 .msg.user .bubble {
-  background: #ecf5ff;
-  border-color: #d9ecff;
+  background: var(--grad-brand);
+  border-color: transparent;
+  color: #fff;
+  border-top-right-radius: 4px;
+  box-shadow: 0 6px 16px rgba(255, 122, 0, 0.28);
 }
 .msg.assistant .bubble.typing {
   color: #909399;
@@ -450,8 +467,14 @@ onMounted(loadShopOptions)
   justify-content: space-between;
   gap: 12px;
   padding: 8px 10px;
-  background: #fafafa;
-  border-radius: 8px;
+  background: #fffbf5;
+  border: 1px solid #ffe8cc;
+  border-radius: 10px;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.rec:hover {
+  border-color: #ffc27a;
+  box-shadow: 0 4px 14px rgba(255, 122, 0, 0.12);
 }
 .rec-img {
   width: 56px;
@@ -502,7 +525,7 @@ onMounted(loadShopOptions)
   flex-shrink: 0;
 }
 .rec-price {
-  color: #f56c6c;
+  color: var(--brand-price);
   font-weight: 600;
 }
 .quick {
@@ -513,12 +536,29 @@ onMounted(loadShopOptions)
 }
 .quick-tag {
   cursor: pointer;
+  border-radius: 999px;
+  padding: 4px 14px;
+  background: #fff8f0;
+  border-color: #ffd8a8;
+  color: var(--brand-primary-strong);
+  transition: all 0.2s ease;
 }
+.quick-tag:hover {
+  background: #fff1e0;
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.12);
+}
+/* 底部输入栏：白底轻阴影 */
 .input-area {
   display: flex;
   gap: 12px;
   align-items: flex-end;
-  padding: 12px 20px 16px;
+  margin: 10px 12px 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid var(--border-color);
+  box-shadow: 0 4px 16px rgba(120, 80, 20, 0.07);
 }
 .input-area .el-textarea {
   flex: 1;

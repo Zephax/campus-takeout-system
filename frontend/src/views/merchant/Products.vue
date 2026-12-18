@@ -41,7 +41,7 @@
       <el-button @click="resetQuery">重置</el-button>
     </el-card>
 
-    <el-card shadow="never">
+    <el-card shadow="never" class="tech-card">
       <el-table v-loading="loading" :data="products" row-key="id" empty-text="暂无菜品，先新增一道吧">
         <el-table-column label="菜品" min-width="220">
           <template #default="{ row }">
@@ -66,7 +66,7 @@
           </template>
         </el-table-column>
         <el-table-column label="价格" width="100" align="right">
-          <template #default="{ row }">¥{{ formatMoney(row.price) }}</template>
+          <template #default="{ row }"><span class="mono">¥{{ formatMoney(row.price) }}</span></template>
         </el-table-column>
         <el-table-column prop="stock" label="库存" width="90" align="center" />
         <el-table-column prop="sales" label="销量" width="90" align="center" />
@@ -490,6 +490,7 @@ onMounted(loadProducts)
 }
 .filter-card {
   margin-bottom: 16px;
+  background: #fff;
 }
 .filter-card :deep(.el-card__body) {
   display: flex;
@@ -558,15 +559,16 @@ onMounted(loadProducts)
   gap: 6px;
   padding: 24px 0;
   max-width: 260px;
-  border: 1px dashed #c0c4cc;
-  border-radius: 6px;
-  color: #909399;
-  background: #fafafa;
-  transition: border-color 0.2s, color 0.2s;
+  border: 1px dashed #b9cdf5;
+  border-radius: 10px;
+  color: #7a879c;
+  background: #f8fbff;
+  transition: border-color 0.2s, color 0.2s, box-shadow 0.2s;
 }
 .image-uploader :deep(.el-upload:hover) .uploader-placeholder {
-  border-color: #409eff;
-  color: #409eff;
+  border-color: var(--brand-primary);
+  color: var(--brand-primary);
+  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.12);
 }
 .uploader-icon {
   font-size: 24px;
@@ -576,13 +578,13 @@ onMounted(loadProducts)
 }
 .uploader-tip {
   font-size: 12px;
-  color: #c0c4cc;
+  color: #98a1b3;
 }
 .preview {
   position: relative;
   max-width: 260px;
   height: 150px;
-  border-radius: 6px;
+  border-radius: 10px;
   overflow: hidden;
   border: 1px solid #ebeef5;
   cursor: pointer;
@@ -623,7 +625,7 @@ onMounted(loadProducts)
   flex-wrap: wrap;
 }
 .ai-tip {
-  color: #c0c4cc;
+  color: #98a1b3;
   font-size: 12px;
 }
 </style>

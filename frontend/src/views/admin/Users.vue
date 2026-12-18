@@ -37,7 +37,7 @@
       <el-button @click="resetQuery">重置</el-button>
     </el-card>
 
-    <el-card shadow="never">
+    <el-card shadow="never" class="tech-card">
       <el-table v-loading="loading" :data="users" row-key="id" empty-text="没有匹配的用户">
         <el-table-column prop="id" label="ID" width="70" align="center" />
         <el-table-column label="账号" min-width="160">
@@ -71,7 +71,8 @@
             <el-tooltip :disabled="row.role !== 'ADMIN'" content="管理员账号不允许停用" placement="top">
               <span>
                 <el-button
-                  link
+                  size="small"
+                  plain
                   :type="row.status === 1 ? 'danger' : 'success'"
                   :disabled="row.role === 'ADMIN'"
                   :loading="togglingId === row.id"
@@ -205,6 +206,7 @@ onMounted(loadUsers)
 }
 .filter-card {
   margin-bottom: 16px;
+  background: #fff;
 }
 .filter-card :deep(.el-card__body) {
   display: flex;
@@ -224,7 +226,7 @@ onMounted(loadUsers)
 }
 .nickname {
   margin-top: 2px;
-  color: #909399;
+  color: #7a879c;
   font-size: 12px;
 }
 .pager {

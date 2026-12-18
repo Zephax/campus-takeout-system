@@ -5,7 +5,7 @@
         <h2>商家首页</h2>
         <p class="sub">今日经营概览与常用入口，数据来自 /api/merchant/statistics/*</p>
       </div>
-      <el-button :loading="loading" @click="loadOverview">
+      <el-button :loading="loading" @click="loadAll">
         <el-icon><Refresh /></el-icon>
         <span>刷新</span>
       </el-button>
@@ -15,17 +15,17 @@
 
     <el-row :gutter="16" v-loading="loading">
       <el-col v-for="card in statCards" :key="card.label" :xs="12" :sm="12" :lg="6" class="stat-col">
-        <el-card shadow="never" class="stat-card">
+        <el-card shadow="never" class="stat-card tech-card">
           <div class="stat">
             <div class="label">{{ card.label }}</div>
-            <div class="value">{{ card.value }}</div>
+            <div class="value mono">{{ card.value }}</div>
             <div class="extra">{{ card.extra }}</div>
           </div>
         </el-card>
       </el-col>
     </el-row>
 
-    <el-card shadow="never" class="quick-card">
+    <el-card shadow="never" class="quick-card tech-card">
       <template #header>快捷入口</template>
       <div class="quick-grid">
         <div class="quick-item" @click="router.push('/merchant/products')">
@@ -54,17 +54,15 @@
 
     <el-row :gutter="16" class="chart-row">
       <el-col :xs="24" :lg="16">
-        <el-card shadow="never">
+        <el-card shadow="never" class="tech-card">
           <template #header>近 7 日销售趋势</template>
-          <!-- 图表挂载点：由图表组件负责渲染，本页只提供容器 -->
-          <div class="chart-slot">图表组件挂载于此</div>
+          <EChart :option="salesOption" :loading="salesLoading" height="300px" />
         </el-card>
       </el-col>
       <el-col :xs="24" :lg="8">
-        <el-card shadow="never">
+        <el-card shadow="never" class="tech-card">
           <template #header>热销菜品 Top5</template>
-          <!-- 图表挂载点：由图表组件负责渲染，本页只提供容器 -->
-          <div class="chart-slot small">图表组件挂载于此</div>
+          <EChart :option="hotOption" :loading="hotLoading" height="300px" />
         </el-card>
       </el-col>
     </el-row>
@@ -74,7 +72,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getMerchantOverview } from '@/api/merchant'
+import EChart from '@/components/EChart.vue'
+import { getMerchantHotProducts, getMerchantOverview, getMerchantSalesTrend } from '@/api/merchant'
 import { apiStatus } from '@/api/mock'
 import { isDemoMode } from '@/utils/demo'
 import { formatMoney } from '@/utils/format'
@@ -82,6 +81,8 @@ import { formatMoney } from '@/utils/format'
 const router = useRouter()
 
 const loading = ref(true)
+const salesLoading = ref(true)
+const hotLoading = ref(true)
 const overview = ref({
   todaySales: 0,
   todayOrders: 0,
@@ -89,6 +90,8 @@ const overview = ref({
   completedOrders: 0,
   hotProductName: '--'
 })
+const salesTrend = ref([])
+const hotProducts = ref([])
 
 const statCards = computed(() => [
   { label: '今日销售额', value: `¥${formatMoney(overview.value.todaySales)}`, extra: '不含已拒单' },
@@ -103,6 +106,116 @@ const hint = computed(() => {
   return ''
 })
 
+/* —— 销售趋势：销售额面积线 + 订单量次轴虚线 —— */
+const salesOption = computed(() => {
+  const points = salesTrend.value || []
+  return {
+    grid: { top: 44, left: 10, right: 10, bottom: 6, containLabel: true },
+    tooltip: { trigger: 'axis' },
+    legend: { data: ['销售额', '订单量'], textStyle: { color: '#5b6472' } },
+    xAxis: {
+      type: 'category',
+      boundaryGap: false,
+      data: points.map((p) => p.date),
+      axisLine: { lineStyle: { color: '#e8e4dc' } },
+      axisLabel: { color: '#8a94a6' }
+    },
+    yAxis: [
+      {
+        type: 'value',
+        name: '销售额(¥)',
+        nameTextStyle: { color: '#8a94a6' },
+        splitLine: { lineStyle: { color: '#f4f2ee' } },
+        axisLabel: { color: '#8a94a6' }
+      },
+      {
+        type: 'value',
+        name: '订单量',
+        nameTextStyle: { color: '#8a94a6' },
+        splitLine: { show: false },
+        axisLabel: { color: '#8a94a6' }
+      }
+    ],
+    series: [
+      {
+        name: '销售额',
+        type: 'line',
+        smooth: true,
+        symbol: 'circle',
+        symbolSize: 7,
+        data: points.map((p) => Number(p.salesAmount || 0)),
+        lineStyle: { width: 3, color: '#ff7a00' },
+        itemStyle: { color: '#ffb020', borderColor: '#fff', borderWidth: 2 },
+        areaStyle: {
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: 'rgba(255, 122, 0, 0.3)' },
+              { offset: 1, color: 'rgba(255, 195, 0, 0.02)' }
+            ]
+          }
+        }
+      },
+      {
+        name: '订单量',
+        type: 'line',
+        smooth: true,
+        yAxisIndex: 1,
+        symbol: 'none',
+        data: points.map((p) => Number(p.orderCount || 0)),
+        lineStyle: { width: 2, color: '#ffc300', type: 'dashed' },
+        itemStyle: { color: '#ffc300' }
+      }
+    ]
+  }
+})
+
+/* —— 热销 Top5：暖色渐变横向条形图 —— */
+const hotOption = computed(() => {
+  const items = (hotProducts.value || []).slice().reverse()
+  return {
+    grid: { top: 10, left: 10, right: 28, bottom: 6, containLabel: true },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    xAxis: {
+      type: 'value',
+      splitLine: { lineStyle: { color: '#f4f2ee' } },
+      axisLabel: { color: '#8a94a6' }
+    },
+    yAxis: {
+      type: 'category',
+      data: items.map((i) => i.name),
+      axisLine: { lineStyle: { color: '#e8e4dc' } },
+      axisLabel: { color: '#5c626b' }
+    },
+    series: [
+      {
+        name: '销量',
+        type: 'bar',
+        barWidth: 14,
+        data: items.map((i) => Number(i.sales || 0)),
+        itemStyle: {
+          borderRadius: [0, 7, 7, 0],
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 1,
+            y2: 0,
+            colorStops: [
+              { offset: 0, color: '#ffc300' },
+              { offset: 1, color: '#ff7a00' }
+            ]
+          }
+        }
+      }
+    ]
+  }
+})
+
 async function loadOverview() {
   loading.value = true
   try {
@@ -115,7 +228,35 @@ async function loadOverview() {
   }
 }
 
-onMounted(loadOverview)
+async function loadTrend() {
+  salesLoading.value = true
+  try {
+    salesTrend.value = (await getMerchantSalesTrend(7)) || []
+  } catch (error) {
+    salesTrend.value = []
+  } finally {
+    salesLoading.value = false
+  }
+}
+
+async function loadHotProducts() {
+  hotLoading.value = true
+  try {
+    hotProducts.value = (await getMerchantHotProducts(5)) || []
+  } catch (error) {
+    hotProducts.value = []
+  } finally {
+    hotLoading.value = false
+  }
+}
+
+function loadAll() {
+  loadOverview()
+  loadTrend()
+  loadHotProducts()
+}
+
+onMounted(loadAll)
 </script>
 
 <style scoped>
@@ -131,7 +272,7 @@ onMounted(loadOverview)
 }
 .sub {
   margin: 0;
-  color: #909399;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 .hint {
@@ -145,14 +286,14 @@ onMounted(loadOverview)
   padding: 4px 0;
 }
 .label {
-  color: #909399;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 .value {
   margin-top: 8px;
   font-size: 24px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -177,18 +318,18 @@ onMounted(loadOverview)
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
-  border: 1px solid #ebeef5;
-  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition: all 0.2s;
 }
 .quick-item:hover {
-  border-color: #409eff;
-  box-shadow: 0 2px 12px rgba(64, 158, 255, 0.15);
+  border-color: var(--brand-primary);
+  box-shadow: 0 2px 12px rgba(255, 122, 0, 0.15);
 }
 .quick-item .icon {
   font-size: 22px;
-  color: #409eff;
+  color: var(--brand-primary);
 }
 .quick-item .title {
   font-size: 14px;
@@ -196,24 +337,10 @@ onMounted(loadOverview)
 }
 .quick-item .desc {
   margin-top: 2px;
-  color: #909399;
+  color: var(--text-secondary);
   font-size: 12px;
 }
-.chart-row {
-  margin-bottom: 8px;
-}
-.chart-slot {
-  height: 300px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #c0c4cc;
-  font-size: 13px;
-  border: 1px dashed #dcdfe6;
-  border-radius: 8px;
-  background: #fafafa;
-}
-.chart-slot.small {
-  height: 300px;
+.chart-row :deep(.el-col) {
+  margin-bottom: 16px;
 }
 </style>

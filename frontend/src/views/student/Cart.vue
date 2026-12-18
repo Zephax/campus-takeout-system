@@ -20,7 +20,7 @@
       <el-card
         v-for="cart in carts"
         :key="cart.cartId"
-        class="cart-card"
+        class="cart-card tech-card"
         :class="{ highlight: highlightShopId && Number(highlightShopId) === Number(cart.shopId) }"
         shadow="never"
       >
@@ -55,7 +55,7 @@
                 </el-tag>
                 <el-tag v-if="item.status !== 1" size="small" type="danger">已下架</el-tag>
               </div>
-              <div class="unit">单价 ¥{{ formatMoney(item.price) }}</div>
+              <div class="unit mono">单价 ¥{{ formatMoney(item.price) }}</div>
             </div>
             <el-input-number
               v-model="item.quantity"
@@ -65,7 +65,7 @@
               :disabled="Boolean(saving[item.itemId]) || item.status !== 1"
               @change="(value, oldValue) => handleQuantityChange(item, value, oldValue)"
             />
-            <div class="subtotal">¥{{ formatMoney(Number(item.price || 0) * Number(item.quantity || 0)) }}</div>
+            <div class="subtotal mono">¥{{ formatMoney(Number(item.price || 0) * Number(item.quantity || 0)) }}</div>
             <el-button
               link
               type="danger"
@@ -120,15 +120,15 @@
           <div class="summary">
             <div class="line">
               <span>商品金额</span>
-              <span>¥{{ formatMoney(cart.totalAmount) }}</span>
+              <span class="mono">¥{{ formatMoney(cart.totalAmount) }}</span>
             </div>
             <div class="line">
               <span>配送费</span>
-              <span>¥{{ formatMoney(deliveryFeeOf(cart)) }}</span>
+              <span class="mono">¥{{ formatMoney(deliveryFeeOf(cart)) }}</span>
             </div>
             <div class="line total">
               <span>应付金额</span>
-              <span class="pay">¥{{ formatMoney(payAmountOf(cart)) }}</span>
+              <span class="pay mono">¥{{ formatMoney(payAmountOf(cart)) }}</span>
             </div>
             <el-button
               type="primary"
@@ -164,7 +164,7 @@
         </el-descriptions-item>
         <el-descriptions-item label="配送费">¥{{ formatMoney(confirmSnapshot.deliveryFee) }}</el-descriptions-item>
         <el-descriptions-item label="应付金额">
-          <span class="pay">¥{{ formatMoney(confirmPay) }}</span>
+          <span class="pay mono">¥{{ formatMoney(confirmPay) }}</span>
         </el-descriptions-item>
       </el-descriptions>
       <p class="confirm-tip">提交后菜品与金额以订单详情为准，待支付订单可在“我的订单”中取消。</p>
@@ -423,13 +423,29 @@ onMounted(loadCarts)
 .skeleton {
   padding: 16px;
   background: #fff;
-  border-radius: 4px;
+  border-radius: 14px;
 }
 .cart-card {
+  position: relative;
+  overflow: hidden;
   margin-bottom: 16px;
+  padding-left: 4px;
+}
+/* 卡片左侧暖色识别条 */
+.cart-card::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: linear-gradient(180deg, #ffc300 0%, #ff7a00 100%);
+  z-index: 1;
+  pointer-events: none;
 }
 .cart-card.highlight {
-  border-color: #409eff;
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.14), var(--shadow-card);
 }
 .card-head {
   display: flex;
@@ -453,8 +469,14 @@ onMounted(loadCarts)
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 12px 0;
+  padding: 12px 8px;
   border-bottom: 1px solid #f2f3f5;
+  border-radius: 10px;
+  transition: background 0.2s ease;
+}
+.item:hover {
+  background: #fffaf2;
+  border-bottom-color: transparent;
 }
 .item:last-child {
   border-bottom: none;
@@ -527,10 +549,12 @@ onMounted(loadCarts)
   color: #f56c6c;
 }
 .summary {
-  width: 260px;
-  padding: 12px 16px;
-  background: #fafafa;
-  border-radius: 8px;
+  width: 270px;
+  padding: 16px 18px;
+  background: linear-gradient(180deg, #fffbf5 0%, #fff3e3 100%);
+  border: 1px solid #ffe3c2;
+  border-radius: 14px;
+  box-shadow: 0 8px 22px rgba(255, 122, 0, 0.12);
 }
 .line {
   display: flex;
@@ -547,16 +571,18 @@ onMounted(loadCarts)
   font-size: 14px;
 }
 .pay {
-  color: #f56c6c;
-  font-size: 20px;
-  font-weight: 600;
+  color: var(--brand-price);
+  font-size: 24px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .submit {
   width: 100%;
 }
 .summary-tip {
   margin: 8px 0 0;
-  color: #c0c4cc;
+  color: #98a1b3;
   font-size: 12px;
   text-align: center;
 }

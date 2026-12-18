@@ -33,7 +33,7 @@
       <el-button @click="resetQuery">重置</el-button>
     </el-card>
 
-    <el-card shadow="never">
+    <el-card shadow="never" class="tech-card">
       <el-table v-loading="loading" :data="merchants" row-key="id" empty-text="没有匹配的商家">
         <el-table-column label="商家 / 店铺" min-width="220">
           <template #default="{ row }">
@@ -76,16 +76,29 @@
         <el-table-column label="操作" width="190" align="center" fixed="right">
           <template #default="{ row }">
             <template v-if="row.auditStatus === 'PENDING'">
-              <el-button link type="success" :loading="actingId === row.id" @click="handleAudit(row, 'APPROVED')">
+              <el-button
+                size="small"
+                type="success"
+                plain
+                :loading="actingId === row.id"
+                @click="handleAudit(row, 'APPROVED')"
+              >
                 通过
               </el-button>
-              <el-button link type="danger" :loading="actingId === row.id" @click="handleAudit(row, 'REJECTED')">
+              <el-button
+                size="small"
+                type="danger"
+                plain
+                :loading="actingId === row.id"
+                @click="handleAudit(row, 'REJECTED')"
+              >
                 驳回
               </el-button>
             </template>
             <template v-else-if="row.auditStatus === 'APPROVED'">
               <el-button
-                link
+                size="small"
+                plain
                 :type="row.businessStatus === 'OPEN' ? 'warning' : 'success'"
                 :loading="actingId === row.id"
                 @click="toggleShopStatus(row)"
@@ -93,7 +106,14 @@
                 {{ row.businessStatus === 'OPEN' ? '打烊' : '开店' }}
               </el-button>
             </template>
-            <el-button v-else link type="primary" :loading="actingId === row.id" @click="handleAudit(row, 'APPROVED')">
+            <el-button
+              v-else
+              size="small"
+              type="primary"
+              plain
+              :loading="actingId === row.id"
+              @click="handleAudit(row, 'APPROVED')"
+            >
               复核通过
             </el-button>
           </template>
@@ -275,6 +295,7 @@ onMounted(loadMerchants)
 }
 .filter-card {
   margin-bottom: 16px;
+  background: #fff;
 }
 .filter-card :deep(.el-card__body) {
   display: flex;
@@ -294,7 +315,7 @@ onMounted(loadMerchants)
 }
 .shop-name {
   margin-top: 2px;
-  color: #909399;
+  color: #7a879c;
   font-size: 12px;
 }
 .pager {

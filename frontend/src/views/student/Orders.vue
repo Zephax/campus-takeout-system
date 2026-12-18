@@ -21,7 +21,13 @@
     </el-empty>
 
     <template v-else>
-      <el-card v-for="order in visibleOrders" :key="order.id" class="order-card" shadow="never">
+      <el-card
+        v-for="order in visibleOrders"
+        :key="order.id"
+        class="order-card tech-card"
+        shadow="never"
+        :style="{ '--stripe': stripeColorOf(order.orderStatus) }"
+      >
         <template #header>
           <div class="order-head">
             <div class="left">
@@ -59,7 +65,7 @@
 
           <div class="order-side">
             <div class="pay">
-              实付 <span>¥{{ formatMoney(order.payAmount) }}</span>
+              实付 <span class="mono">¥{{ formatMoney(order.payAmount) }}</span>
             </div>
             <div class="actions">
               <el-button size="small" @click="openDetail(order)">查看详情</el-button>
@@ -133,7 +139,7 @@
           <div class="line"><span>商品金额</span><span>¥{{ formatMoney(currentOrder.totalAmount) }}</span></div>
           <div class="line"><span>配送费</span><span>¥{{ formatMoney(currentOrder.deliveryFee) }}</span></div>
           <div class="line total">
-            <span>实付金额</span><span class="pay">¥{{ formatMoney(currentOrder.payAmount) }}</span>
+            <span>实付金额</span><span class="pay mono">¥{{ formatMoney(currentOrder.payAmount) }}</span>
           </div>
         </div>
 
@@ -196,6 +202,20 @@ const SPICY_LEVELS = [
 
 function spicyOf(level) {
   return SPICY_LEVELS.find((item) => item.value === Number(level)) || SPICY_LEVELS[0]
+}
+
+/** 订单状态 → 卡片左侧色条（暖色系：待支付黄 / 待接单橙 / 制作中橙红 / 已完成绿 / 取消灰） */
+const STATUS_STRIPES = {
+  PENDING_PAYMENT: '#f5a623',
+  PENDING_ACCEPT: '#ff8a00',
+  PREPARING: '#ff4d2d',
+  COMPLETED: '#22c55e',
+  CANCELLED: '#b8bec7',
+  REJECTED: '#b8bec7'
+}
+
+function stripeColorOf(status) {
+  return STATUS_STRIPES[status] || '#9aa4b5'
 }
 
 const activeStatus = ref(
@@ -342,13 +362,57 @@ onMounted(loadOrders)
 .status-tabs {
   margin-bottom: 4px;
 }
+.status-tabs :deep(.el-tabs__header) {
+  margin-bottom: 16px;
+}
+.status-tabs :deep(.el-tabs__nav-wrap::after) {
+  display: none;
+}
+.status-tabs :deep(.el-tabs__active-bar) {
+  display: none;
+}
+/* 状态页签胶囊化 */
+.status-tabs :deep(.el-tabs__item) {
+  height: 34px;
+  line-height: 34px;
+  padding: 0 18px;
+  margin-right: 8px;
+  border-radius: 999px;
+  background: #f4f7fe;
+  color: var(--text-regular);
+  font-size: 13px;
+  transition: all 0.2s ease;
+}
+.status-tabs :deep(.el-tabs__item:hover) {
+  color: var(--brand-primary);
+}
+.status-tabs :deep(.el-tabs__item.is-active) {
+  background: var(--grad-brand-btn);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(255, 122, 0, 0.3);
+}
 .skeleton {
   padding: 16px;
   background: #fff;
-  border-radius: 4px;
+  border-radius: 14px;
 }
 .order-card {
+  position: relative;
+  overflow: hidden;
   margin-bottom: 14px;
+  padding-left: 4px;
+}
+/* 按订单状态着色的左侧竖条 */
+.order-card::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--stripe, var(--brand-primary));
+  z-index: 1;
+  pointer-events: none;
 }
 .order-head {
   display: flex;
@@ -435,9 +499,10 @@ onMounted(loadOrders)
 }
 .detail-amounts {
   margin-top: 16px;
-  padding: 12px 16px;
-  background: #fafafa;
-  border-radius: 8px;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, #fffbf5 0%, #fff3e3 100%);
+  border: 1px solid #ffe3c2;
+  border-radius: 12px;
 }
 .line {
   display: flex;

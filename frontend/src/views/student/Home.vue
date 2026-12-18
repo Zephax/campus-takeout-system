@@ -1,14 +1,20 @@
 <template>
   <div class="page-container student-home">
-    <div class="page-head">
-      <div>
-        <h2>今天想吃点什么？</h2>
-        <p class="sub">校内 {{ shops.length }} 家店铺，支持商家配送与到店自取</p>
+    <div class="hero">
+      <div class="hero-grid"></div>
+      <div class="hero-orb orb-1"></div>
+      <div class="hero-orb orb-2"></div>
+      <div class="hero-orb orb-3"></div>
+      <div class="hero-inner">
+        <div class="hero-text">
+          <h1>今天想吃点什么？</h1>
+          <p>校内 {{ shops.length }} 家店铺，支持商家配送与到店自取</p>
+        </div>
+        <el-button :loading="loading" class="hero-refresh" @click="loadShops">
+          <el-icon><Refresh /></el-icon>
+          <span>刷新</span>
+        </el-button>
       </div>
-      <el-button :loading="loading" @click="loadShops">
-        <el-icon><Refresh /></el-icon>
-        <span>刷新</span>
-      </el-button>
     </div>
 
     <el-alert v-if="hint" class="hint" :title="hint" type="warning" :closable="false" show-icon />
@@ -30,8 +36,20 @@
 
     <template v-else>
       <el-row :gutter="16">
-        <el-col v-for="shop in pagedShops" :key="shop.id" :xs="24" :sm="12" :lg="8" class="shop-col">
-          <el-card class="shop-card" shadow="hover" @click="goShop(shop.id)">
+        <el-col
+          v-for="(shop, index) in pagedShops"
+          :key="shop.id"
+          :xs="24"
+          :sm="12"
+          :lg="8"
+          class="shop-col"
+        >
+          <el-card
+            class="shop-card tech-card card-enter"
+            shadow="never"
+            :style="{ animationDelay: `${index * 60}ms` }"
+            @click="goShop(shop.id)"
+          >
             <div class="card-top">
               <div class="logo" :style="{ background: logoColor(shop.id) }">
                 {{ (shop.shopName || '店').slice(0, 1) }}
@@ -40,6 +58,7 @@
                 <div class="name-line">
                   <span class="name">{{ shop.shopName }}</span>
                   <el-tag size="small" :type="shop.businessStatus === 'OPEN' ? 'success' : 'info'">
+                    <span v-if="shop.businessStatus === 'OPEN'" class="pulse-dot tag-dot"></span>
                     {{ shop.businessStatus === 'OPEN' ? '营业中' : '休息中' }}
                   </el-tag>
                 </div>
@@ -52,7 +71,7 @@
                 <el-icon><Location /></el-icon>
                 {{ shop.address || '校内' }}
               </span>
-              <span v-if="shop.deliveryEnabled" class="fee">配送费 ¥{{ formatMoney(shop.deliveryFee) }}</span>
+              <span v-if="shop.deliveryEnabled" class="fee mono">配送费 ¥{{ formatMoney(shop.deliveryFee) }}</span>
               <span v-else-if="shop.pickupEnabled" class="fee">仅到店自取</span>
             </div>
 
@@ -102,7 +121,7 @@ const onlyOpen = ref(false)
 const currentPage = ref(1)
 const pageSize = 6
 
-const LOGO_COLORS = ['#409eff', '#67c23a', '#e6a23c', '#f56c6c', '#909399', '#8e6ef7']
+const LOGO_COLORS = ['#FF7A00', '#FF4D2D', '#FFB020', '#E56400', '#4C9E6B', '#3B82F6']
 const logoColor = (id) => LOGO_COLORS[Number(id || 0) % LOGO_COLORS.length]
 
 const hint = computed(() => {
@@ -159,26 +178,97 @@ onMounted(loadShops)
 </script>
 
 <style scoped>
-.page-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+/* —— hero 区：暖黄→橙渐变横幅 —— */
+.hero {
+  position: relative;
+  overflow: hidden;
   margin-bottom: 16px;
+  padding: 28px 32px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(120deg, #ffb800 0%, #ff7a00 100%);
+  color: #fff;
+  box-shadow: 0 14px 34px rgba(255, 122, 0, 0.28);
 }
-.page-head h2 {
-  margin: 0 0 6px;
-  font-size: 22px;
+.hero-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.1) 1px, transparent 1px);
+  background-size: 32px 32px;
+  animation: gridShift 16s linear infinite;
+  pointer-events: none;
 }
-.sub {
+.hero-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(2px);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.orb-1 {
+  width: 220px;
+  height: 220px;
+  right: -40px;
+  top: -80px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.28), transparent 70%);
+}
+.orb-2 {
+  width: 160px;
+  height: 160px;
+  left: 32%;
+  bottom: -70px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.18), transparent 70%);
+  animation: drift 9s ease-in-out infinite;
+}
+.orb-3 {
+  width: 90px;
+  height: 90px;
+  right: 20%;
+  top: 20px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.24), transparent 70%);
+  animation: drift 7s ease-in-out infinite reverse;
+}
+.hero-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.hero-text h1 {
   margin: 0;
-  color: #909399;
-  font-size: 13px;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-shadow: 0 2px 8px rgba(150, 70, 0, 0.25);
 }
+.hero-text p {
+  margin: 8px 0 0;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 14px;
+  text-shadow: 0 1px 5px rgba(150, 70, 0, 0.2);
+}
+.hero-refresh {
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #fff;
+}
+.hero-refresh:hover,
+.hero-refresh:focus {
+  background: rgba(255, 255, 255, 0.26);
+  border-color: rgba(255, 255, 255, 0.7);
+  color: #fff;
+}
+
 .hint {
   margin-bottom: 12px;
 }
 .filter-card {
   margin-bottom: 16px;
+  background: #fff;
 }
 .filter-card :deep(.el-card__body) {
   display: flex;
@@ -186,23 +276,29 @@ onMounted(loadShops)
   gap: 16px;
 }
 .search {
-  max-width: 320px;
+  max-width: 360px;
+}
+/* 搜索框：胶囊化突出重点 */
+.search :deep(.el-input__wrapper) {
+  border-radius: 999px;
+  box-shadow: 0 2px 10px rgba(255, 122, 0, 0.1);
+  padding: 1px 14px;
 }
 .skeleton {
   padding: 16px;
   background: #fff;
-  border-radius: 4px;
+  border-radius: var(--radius-md);
 }
 .shop-col {
   margin-bottom: 16px;
 }
 .shop-card {
   height: 100%;
+  border-radius: 16px;
   cursor: pointer;
-  transition: transform 0.15s ease;
 }
-.shop-card:hover {
-  transform: translateY(-2px);
+.tag-dot {
+  margin-right: 4px;
 }
 .card-top {
   display: flex;
@@ -233,7 +329,7 @@ onMounted(loadShops)
 }
 .desc {
   margin-top: 6px;
-  color: #909399;
+  color: var(--text-secondary);
   font-size: 13px;
   line-height: 1.5;
   display: -webkit-box;
@@ -247,7 +343,7 @@ onMounted(loadShops)
   justify-content: space-between;
   gap: 12px;
   margin: 12px 0 10px;
-  color: #606266;
+  color: var(--text-regular);
   font-size: 12px;
 }
 .address {
@@ -261,12 +357,16 @@ onMounted(loadShops)
 }
 .fee {
   flex-shrink: 0;
-  color: #e6a23c;
+  color: var(--brand-primary);
 }
 .tags {
   display: flex;
   gap: 8px;
   min-height: 24px;
+}
+/* 胶囊标签 */
+.tags :deep(.el-tag) {
+  border-radius: 999px;
 }
 .card-foot {
   margin-top: 10px;

@@ -8,7 +8,10 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class LlmIntentExtractorTest {
@@ -19,20 +22,20 @@ class LlmIntentExtractorTest {
     @Test
     void emptyWhenModelUnavailable() {
         when(llmClient.available()).thenReturn(false);
-        assertThat(extractor.extract("想吃点下饭的")).isEmpty();
+        assertThat(extractor.extract("想吃点下饭的", List.of())).isEmpty();
     }
 
     @Test
     void emptyWhenMessageBlank() {
         when(llmClient.available()).thenReturn(true);
-        assertThat(extractor.extract("   ")).isEmpty();
+        assertThat(extractor.extract("   ", List.of())).isEmpty();
     }
 
     @Test
     void emptyWhenLlmReturnsNull() {
         when(llmClient.available()).thenReturn(true);
-        when(llmClient.extractIntent("想吃点下饭的")).thenReturn(null);
-        assertThat(extractor.extract("想吃点下饭的")).isEmpty();
+        when(llmClient.extractIntent("想吃点下饭的", List.of())).thenReturn(null);
+        assertThat(extractor.extract("想吃点下饭的", List.of())).isEmpty();
     }
 
     @Test
@@ -43,9 +46,9 @@ class LlmIntentExtractorTest {
         raw.setAvoidSpicy(true);
         raw.getFlavors().addAll(List.of("清淡", "粤式"));
         raw.getCategories().addAll(List.of("沙拉", "不存在的品类"));
-        when(llmClient.extractIntent("msg")).thenReturn(raw);
+        when(llmClient.extractIntent("msg", List.of())).thenReturn(raw);
 
-        Optional<AiIntent> result = extractor.extract("msg");
+        Optional<AiIntent> result = extractor.extract("msg", List.of());
         assertThat(result).isPresent();
         AiIntent intent = result.get();
         assertThat(intent.getBudget()).isNull();                      // 99999 超上限被丢弃
@@ -60,10 +63,10 @@ class LlmIntentExtractorTest {
         when(llmClient.available()).thenReturn(true);
         AiIntent raw = new AiIntent();
         raw.setBudget(new BigDecimal("-5"));
-        when(llmClient.extractIntent("msg")).thenReturn(raw);
+        when(llmClient.extractIntent("msg", List.of())).thenReturn(raw);
 
-        assertThat(extractor.extract("msg")).isPresent();
-        assertThat(extractor.extract("msg").get().getBudget()).isNull();
+        assertThat(extractor.extract("msg", List.of())).isPresent();
+        assertThat(extractor.extract("msg", List.of()).get().getBudget()).isNull();
     }
 
     @Test
@@ -71,8 +74,20 @@ class LlmIntentExtractorTest {
         when(llmClient.available()).thenReturn(true);
         AiIntent raw = new AiIntent();
         raw.getFlavors().addAll(List.of("清淡", "酸甜", "甜", "咸鲜"));
-        when(llmClient.extractIntent("msg")).thenReturn(raw);
+        when(llmClient.extractIntent("msg", List.of())).thenReturn(raw);
 
-        assertThat(extractor.extract("msg").get().getFlavors()).hasSize(3);
+        assertThat(extractor.extract("msg", List.of()).get().getFlavors()).hasSize(3);
+    }
+
+    @Test
+    void forwardsHistoryToLlm() {
+        when(llmClient.available()).thenReturn(true);
+        AiIntent raw = new AiIntent();
+        when(llmClient.extractIntent(anyString(), anyList())).thenReturn(raw);
+
+        List<AiLlmClient.ChatTurn> history = List.of(new AiLlmClient.ChatTurn("user", "想吃点下饭的"));
+        extractor.extract("那不要辣", history);
+
+        verify(llmClient).extractIntent("那不要辣", history);
     }
 }

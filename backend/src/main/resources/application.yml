@@ -40,6 +40,8 @@ campus:
     model: ${AI_MODEL:gpt-4o-mini}
     timeout: ${AI_TIMEOUT:5s}
     intent-mode: ${AI_INTENT_MODE:RULE_FIRST}
+    history-size: ${AI_HISTORY_SIZE:6}
+    history-retention-days: ${AI_HISTORY_RETENTION_DAYS:30}
 
 # Knife4j 接口文档：http://localhost:8080/api/doc.html
 knife4j:

@@ -19,7 +19,7 @@
 |---|---|---|
 | 学生端 | 注册登录、店铺列表与搜索、店铺详情与分类菜单、购物车增删改、下单、模拟支付、订单列表/详情/取消、AI 点餐助手 | 真实后端接口 |
 | 商家端 | 经营看板（销售趋势、热销菜品、经营概览）、菜品管理、订单管理 | 看板走真实接口；菜品/订单管理为前端降级数据 |
-| 管理端 | 用户管理、商家审核 | 前端降级数据 |
+| 管理端 | 用户管理、商家审核、营业状态控制 | 真实后端接口；降级层保留 |
 | AI | 对话点餐、智能推荐、菜品文案生成 | 规则引擎；配置 `AI_API_KEY` 后叠加 LLM 润色 |
 
 前端所有 API 封装统一经过 `withFallback(真实请求, 本地假数据)` 降级层，后端接口不可用时页面仍可演示，页面顶部会显示降级提示条。
@@ -49,7 +49,8 @@ campus-takeout-system/
 │       │   ├── security/         # JwtUtil · AuthInterceptor · WebSecurityConfig
 │       │   ├── controller/       # HealthController
 │       │   ├── user/  shop/  category/  product/  cart/  order/  payment/  ai/  statistics/
-│       │   └── merchant/         # 预留（当前仅 .gitkeep）
+│       │   ├── merchant/         # 商家主体实体与 Mapper
+│       │   └── admin/            # 管理端接口（用户管理 / 商家审核）
 │       └── resources/
 │           ├── application.yml           # 通用配置（不含真实密码）
 │           └── application-local.yml.example  # 本机配置模板
@@ -136,6 +137,9 @@ AI 相关配置全部通过环境变量注入，仓库内不含任何密钥：
 | `AI_BASE_URL` | OpenAI 兼容接口地址 | `https://api.openai.com/v1` |
 | `AI_MODEL` | 模型名 | `gpt-4o-mini` |
 | `AI_TIMEOUT` | 调用超时 | `5s` |
+| `AI_INTENT_MODE` | 意图解析模式：`RULE_ONLY` / `RULE_FIRST` / `LLM_FIRST` | `RULE_FIRST` |
+| `AI_HISTORY_SIZE` | 多轮对话最多携带的历史条数 | `6` |
+| `AI_HISTORY_RETENTION_DAYS` | 对话日志保留天数，`<=0` 不清理 | `30` |
 
 大模型调用失败或未配置时自动降级为规则筛选结果，不会阻断点餐流程。
 
@@ -172,7 +176,7 @@ AI 相关配置全部通过环境变量注入，仓库内不含任何密钥：
 
 ## 已知限制
 
-- 商家端「菜品管理 / 订单管理」与管理端「用户 / 商家管理」缺少对应后端接口（`merchant` 包尚未实现、`/api/admin/**` 不存在），页面以降级数据呈现，接入后端后可直接切换为真实数据
+- 管理端已接入 `/api/admin/**` 真实接口（用户管理 / 商家审核 / 营业状态）；商家端「菜品管理 / 订单管理」仍缺少对应后端接口，页面以降级数据呈现
 - 前端主包体积约 1.2 MB（gzip 约 400 kB），尚未做路由级 `manualChunks` 拆分
 - 订单状态推进（接单 / 拒单 / 制作 / 完成）目前只在数据库与 `OrderStatus` 枚举中定义，缺少商家侧接口
 

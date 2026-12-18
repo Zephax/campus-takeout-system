@@ -31,4 +31,10 @@ public class AiProperties {
 
     /** 意图解析模式：RULE_ONLY 纯规则 / RULE_FIRST 规则优先（默认）/ LLM_FIRST 大模型优先 */
     private String intentMode = "RULE_FIRST";
+
+    /** 多轮对话最多携带的历史条数（约 3 轮），控制 token 成本 */
+    private int historySize = 6;
+
+    /** AI 对话日志保留天数，<=0 表示不清理 */
+    private int historyRetentionDays = 30;
 }

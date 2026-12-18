@@ -28,12 +28,12 @@ public class LlmIntentExtractor {
         this.llmClient = llmClient;
     }
 
-    /** 抽取并校验；模型不可用/失败时返回 empty */
-    public Optional<AiIntent> extract(String message) {
+    /** 抽取并校验（结合对话历史做指代消解）；模型不可用/失败时返回 empty */
+    public Optional<AiIntent> extract(String message, List<AiLlmClient.ChatTurn> history) {
         if (!StringUtils.hasText(message) || !llmClient.available()) {
             return Optional.empty();
         }
-        AiIntent raw = llmClient.extractIntent(message);
+        AiIntent raw = llmClient.extractIntent(message, history);
         if (raw == null) {
             return Optional.empty();
         }

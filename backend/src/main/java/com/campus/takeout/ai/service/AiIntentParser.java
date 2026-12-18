@@ -50,6 +50,31 @@ public class AiIntentParser {
         return intent;
     }
 
+    /**
+     * 简单继承：把 previous 中 current 未明确表达的字段补进来。
+     * 供规则模式的多轮兜底使用（无 LLM 时无法做真正的指代消解，只能叠加条件）。
+     */
+    public AiIntent merge(AiIntent current, AiIntent previous) {
+        if (previous == null) {
+            return current;
+        }
+        if (current.getBudget() == null && previous.getBudget() != null) {
+            current.setBudget(previous.getBudget());
+        }
+        current.setAvoidSpicy(current.isAvoidSpicy() || previous.isAvoidSpicy());
+        for (String flavor : previous.getFlavors()) {
+            if (!current.getFlavors().contains(flavor)) {
+                current.getFlavors().add(flavor);
+            }
+        }
+        for (String category : previous.getCategories()) {
+            if (!current.getCategories().contains(category)) {
+                current.getCategories().add(category);
+            }
+        }
+        return current;
+    }
+
     private BigDecimal extractBudget(String text) {
         for (Pattern pattern : BUDGET_PATTERNS) {
             Matcher matcher = pattern.matcher(text);

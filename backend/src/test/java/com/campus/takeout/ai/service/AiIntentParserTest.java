@@ -51,4 +51,22 @@ class AiIntentParserTest {
         // 学号这类大数字不应被当成预算
         assertThat(parser.parse("学号 20230001").getBudget()).isNull();
     }
+
+    @Test
+    void mergeInheritsMissingFields() {
+        AiIntent prev = parser.parse("预算 20 元，想吃米饭");
+        AiIntent current = parser.parse("再来个清淡的");
+        parser.merge(current, prev);
+        assertThat(current.getBudget()).isEqualByComparingTo("20");
+        assertThat(current.getCategories()).contains("饭");
+        assertThat(current.getFlavors()).contains("清淡");
+    }
+
+    @Test
+    void mergeCurrentBudgetWins() {
+        AiIntent prev = parser.parse("预算 20 元");
+        AiIntent current = parser.parse("预算 30 元");
+        parser.merge(current, prev);
+        assertThat(current.getBudget()).isEqualByComparingTo("30");
+    }
 }

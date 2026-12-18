@@ -262,6 +262,16 @@ export function mockGenerateDescription(payload = {}) {
   return { description: `${name}选用当日新鲜食材，现点现做，口味稳定，是同学们复购率很高的选择。` }
 }
 
+/** 演示模式无历史会话：返回空数组，页面保持欢迎语 */
+export function mockAiSessions() {
+  return []
+}
+
+/** 演示模式无历史消息 */
+export function mockAiSessionMessages() {
+  return []
+}
+
 /* -------------------------------- 购物车 -------------------------------- */
 
 function readCarts() {

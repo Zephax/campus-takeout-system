@@ -27,5 +27,8 @@ public class AiChatLog {
 
     private String content;
 
+    /** 助手消息附加数据 JSON（products/clarify），供会话恢复使用；user 行为 null */
+    private String meta;
+
     private LocalDateTime createTime;
 }

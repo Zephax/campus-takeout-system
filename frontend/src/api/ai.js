@@ -1,6 +1,13 @@
 import request from '@/utils/request'
 import { useUserStore } from '@/stores/user'
-import { withFallback, mockRecommend, mockChat, mockGenerateDescription } from './mock'
+import {
+  withFallback,
+  mockRecommend,
+  mockChat,
+  mockGenerateDescription,
+  mockAiSessions,
+  mockAiSessionMessages
+} from './mock'
 
 /**
  * AI 接口。后端已实现 /api/ai/*（规则解析 + 可选 LLM 润色）。
@@ -23,6 +30,20 @@ export const generateDescription = (data) =>
   withFallback(
     () => request.post('/ai/generate-description', data, { silent: true }),
     () => mockGenerateDescription(data)
+  )
+
+/** AI 会话列表（最近消息倒序）；演示/降级返回空数组，页面保持欢迎语 */
+export const listAiSessions = (limit = 20) =>
+  withFallback(
+    () => request.get('/ai/sessions', { params: { limit }, silent: true }),
+    () => mockAiSessions()
+  )
+
+/** 指定会话的最近消息（正序）；演示/降级返回空数组 */
+export const getSessionMessages = (sessionId) =>
+  withFallback(
+    () => request.get(`/ai/sessions/${encodeURIComponent(sessionId)}/messages`, { silent: true }),
+    () => mockAiSessionMessages()
   )
 
 /**

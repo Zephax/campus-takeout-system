@@ -196,6 +196,7 @@ CREATE TABLE IF NOT EXISTS ai_chat_log (
   session_id  VARCHAR(64) NOT NULL COMMENT '会话标识',
   role        VARCHAR(20) NOT NULL COMMENT 'user/assistant',
   content     TEXT        NOT NULL COMMENT '对话内容',
+  meta        TEXT        NULL     COMMENT '助手消息附加数据 JSON（products/clarify）',
   create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_user_session (user_id, session_id)

@@ -191,8 +191,21 @@ AI 接口为「规则解析条件 + 查库打分」实现：未配置 `AI_API_KE
 请求（`message` 必填，最多 200 字；`sessionId` 可选，多轮会话标识；`shopId` 可选限定店铺；`limit` 1–5，默认 3）：
 
 ```json
-{ "message": "20 元以内，不要辣，想吃米饭", "sessionId": "s-20261211-abcd" }
+{ "message": "20 元以内，不要辣，想吃米饭，两份，不要香菜", "sessionId": "s-20261211-abcd" }
 ```
+
+`data.intent` 字段说明：
+
+| 字段 | 说明 |
+|------|------|
+| `budget` | 预算上限，null 不限 |
+| `avoidSpicy` | 是否要求不辣（硬过滤） |
+| `flavors` / `categories` | 归一化口味/品类偏好 |
+| `quantity` | 数量 1-10，null 未提及；透出到 `products[].quantity`，前端按此数量加购 |
+| `mealTime` | 时段：早餐/午餐/晚餐/夜宵；以关联品类加分方式参与推荐 |
+| `excludes` | 排除食材（归一化）：香菜/葱/蒜/猪肉/牛肉/鸡肉/鸡蛋/海鲜；命中即硬过滤，不做降级 |
+
+`data.products[]` 新增 `rating`（平均分 1-5，null 无评价）、`reviewCount`（评价条数）、`quantity`（加购数量，默认 1）。推荐打分 = 关键词命中分（名称 4/品类 3/描述 1）+ 评分加权 `round((avg-3)*2)`，排序仍为分数 → 销量 → 价格。
 
 响应：
 
@@ -209,11 +222,14 @@ AI 接口为「规则解析条件 + 查库打分」实现：未配置 `AI_API_KE
     "sessionId": "s-20261211-abcd",
     "relaxed": false,
     "intent": {
-      "rawText": "20 元以内，不要辣，想吃米饭",
+      "rawText": "20 元以内，不要辣，想吃米饭，两份，不要香菜",
       "budget": 20,
       "avoidSpicy": true,
       "flavors": [],
-      "categories": ["饭"]
+      "categories": ["饭"],
+      "quantity": 2,
+      "mealTime": null,
+      "excludes": ["香菜"]
     },
     "products": [
       {
@@ -225,7 +241,10 @@ AI 接口为「规则解析条件 + 查库打分」实现：未配置 `AI_API_KE
         "shopId": 1,
         "shopName": "一食堂·家常菜",
         "categoryName": "主食",
-        "reason": "¥14，预算内，不辣，符合饭偏好，销量 320 份"
+        "rating": 4.3,
+        "reviewCount": 3,
+        "quantity": 2,
+        "reason": "¥14，预算内，不辣，符合饭偏好，评分 4.3（3 条），销量 320 份"
       },
       {
         "id": 1,
@@ -236,7 +255,10 @@ AI 接口为「规则解析条件 + 查库打分」实现：未配置 `AI_API_KE
         "shopId": 1,
         "shopName": "一食堂·家常菜",
         "categoryName": "主食",
-        "reason": "¥12，预算内，不辣，符合饭偏好"
+        "rating": 4.0,
+        "reviewCount": 2,
+        "quantity": 2,
+        "reason": "¥12，预算内，不辣，符合饭偏好，评分 4.0（2 条）"
       }
     ]
   }

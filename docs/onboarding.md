@@ -17,7 +17,7 @@
 | 3 克隆仓库 | `git clone https://github.com/Zephax/campus-takeout-system.git` |
 | 4 切到 develop | `cd campus-takeout-system`<br>`git checkout develop` |
 | 5 准备本地配置 | `cp backend/src/main/resources/application-local.yml.example backend/src/main/resources/application-local.yml`<br>然后按本机数据库修改账号密码 |
-| 6 初始化数据库 | `mysql -uroot -p < docs/database.sql` |
+| 6 初始化数据库 | 新建库：`mysql -uroot -p < docs/database.sql`（已含最新表结构）；<br>已建旧库升级：按顺序执行 `docs/migrations/` 下的脚本（各脚本仅执行一次） |
 | 7 启动后端 | `cd backend`<br>`mvn spring-boot:run`<br>访问 `http://localhost:8080/api/health` 应返回 `status=UP` |
 | 8 启动前端 | `cd frontend`<br>`npm install`<br>`npm run dev`<br>打开 `http://localhost:5173` |
 

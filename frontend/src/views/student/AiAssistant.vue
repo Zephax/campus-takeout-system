@@ -32,6 +32,9 @@
                     {{ product.name }}
                     <span v-if="product.shopName" class="rec-shop">{{ product.shopName }}</span>
                   </div>
+                  <div v-if="product.rating" class="rec-rating">
+                    ★{{ formatRating(product.rating) }} · {{ product.reviewCount }} 条评价
+                  </div>
                   <div class="rec-desc">{{ product.reason || product.description || '推荐菜品' }}</div>
                 </div>
                 <div class="rec-right">
@@ -43,7 +46,7 @@
                     :loading="addingId === product.id"
                     @click="addToCart(product)"
                   >
-                    加入购物车
+                    加入购物车{{ product.quantity > 1 ? ` ×${product.quantity}` : '' }}
                   </el-button>
                 </div>
               </div>
@@ -145,7 +148,10 @@ function normalizeProducts(result) {
       shopName: item.shopName || '',
       description: item.description || '',
       reason: item.reason || '',
-      image: item.image || ''
+      image: item.image || '',
+      rating: item.rating ?? null,
+      reviewCount: item.reviewCount ?? null,
+      quantity: item.quantity || 1
     }))
     .filter((item) => item.id)
 }
@@ -153,6 +159,12 @@ function normalizeProducts(result) {
 /** 图片加载失败时隐藏该图，避免破版 */
 function hideRecImage(product) {
   product.image = ''
+}
+
+/** 评分展示：后端返回 4.7 这类一位小数 */
+function formatRating(value) {
+  const num = Number(value)
+  return Number.isNaN(num) ? '' : num.toFixed(1)
 }
 
 /** 把最终响应写回消息对象：流式与回退两条链路共用 */
@@ -236,7 +248,8 @@ async function addToCart(product) {
   if (!product?.id) return
   addingId.value = product.id
   try {
-    await addCartItem({ productId: product.id, quantity: 1 })
+    // 按意图数量加购：如「两份米饭」一次加入两件
+    await addCartItem({ productId: product.id, quantity: product.quantity || 1 })
     ElMessage.success(`已加入购物车：${product.name}`)
   } catch (error) {
     // 错误提示已由 request.js / mock 层给出
@@ -366,6 +379,11 @@ function resetChat() {
   color: #909399;
   font-size: 12px;
   font-weight: 400;
+}
+.rec-rating {
+  margin-top: 2px;
+  color: #f7ba2a;
+  font-size: 12px;
 }
 .rec-desc {
   margin-top: 2px;

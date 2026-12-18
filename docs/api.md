@@ -177,10 +177,13 @@ AI 接口为「规则解析条件 + 查库打分」实现：未配置 `AI_API_KE
 
 `/api/ai/chat` 支持多轮对话：请求带相同 `sessionId` 会携带最近的历史上下文（指代消解/条件继承），不传则按单轮处理。
 
+`/api/ai/chat` 在意图完全为空（无预算/口味/品类/忌辣）时不直接推荐，而是返回澄清追问（`data.clarify=true`、`products=[]`），追问轮同样写入会话历史，下一轮回答后正常推荐。
+
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | POST | /api/ai/recommend | 智能推荐（支持预算/口味/品类结构化条件） |
 | POST | /api/ai/chat | 对话点餐（一句话解析条件并返回候选） |
+| POST | /api/ai/chat/stream | 对话点餐流式版（SSE，事件见下） |
 | POST | /api/ai/generate-description | 生成菜品介绍（无模型时用模板兜底） |
 
 #### POST /api/ai/chat
@@ -202,6 +205,7 @@ AI 接口为「规则解析条件 + 查库打分」实现：未配置 `AI_API_KE
     "source": "RULE",
     "intentSource": "RULE",
     "llmAvailable": false,
+    "clarify": false,
     "sessionId": "s-20261211-abcd",
     "relaxed": false,
     "intent": {
@@ -248,6 +252,19 @@ AI 接口为「规则解析条件 + 查库打分」实现：未配置 `AI_API_KE
 ```
 
 响应结构与 `/chat` 完全一致（`data.intent` 反映最终解析出的条件）。
+
+#### POST /api/ai/chat/stream
+
+请求体与 `/api/ai/chat` 完全一致；响应为 `text/event-stream`，按顺序可能出现以下事件（前端以 `done` 为最终态）：
+
+```text
+event: intent   data: {"intentSource":"RULE"}     // 意图解析完成（必达一次）
+event: delta    data: {"text":"按你的要求挑了"}   // LLM 增量文本，0~N 次（未配置/失败时不推）
+event: done     data: { ...AiChatResponse JSON }  // 必达，结构与 /chat 的 data 一致
+event: error    data: {"message":"..."}           // 异常兜底（正常流程不出现）
+```
+
+LLM 不可用或调用失败时直接 `done` 返回规则话术，不影响点餐；澄清轮不推 `delta`。鉴权与 `/chat` 相同（需带 Bearer token）。
 
 #### POST /api/ai/generate-description
 

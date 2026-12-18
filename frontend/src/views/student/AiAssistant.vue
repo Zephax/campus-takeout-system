@@ -14,10 +14,19 @@
       <div ref="scrollRef" class="messages">
         <div v-for="(message, index) in messages" :key="index" class="msg" :class="message.role">
           <div class="avatar">{{ message.role === 'user' ? '我' : 'AI' }}</div>
-          <div class="bubble">
-            <div class="text">{{ message.text }}</div>
+          <div class="bubble" :class="{ typing: message.streaming }">
+            <div class="text">
+              {{ message.text || (message.streaming ? '正在为你挑选...' : '') }}
+            </div>
             <div v-if="message.products && message.products.length" class="rec-list">
               <div v-for="product in message.products" :key="product.id" class="rec">
+                <el-image
+                  v-if="product.image"
+                  class="rec-img"
+                  :src="product.image"
+                  fit="cover"
+                  @error="hideRecImage(product)"
+                />
                 <div class="rec-main">
                   <div class="rec-name">
                     {{ product.name }}
@@ -39,12 +48,18 @@
                 </div>
               </div>
             </div>
+            <div v-if="message.clarify" class="clarify-chips">
+              <el-tag
+                v-for="prompt in quickPrompts"
+                :key="prompt"
+                class="quick-tag"
+                effect="plain"
+                @click="send(prompt)"
+              >
+                {{ prompt }}
+              </el-tag>
+            </div>
           </div>
-        </div>
-
-        <div v-if="sending" class="msg assistant">
-          <div class="avatar">AI</div>
-          <div class="bubble typing">正在为你挑选...</div>
         </div>
       </div>
 
@@ -81,7 +96,7 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { chat } from '@/api/ai'
+import { chat, chatStream } from '@/api/ai'
 import { addCartItem } from '@/api/cart'
 import { apiStatus } from '@/api/mock'
 import { isDemoMode } from '@/utils/demo'
@@ -129,9 +144,24 @@ function normalizeProducts(result) {
       price: item.price,
       shopName: item.shopName || '',
       description: item.description || '',
-      reason: item.reason || ''
+      reason: item.reason || '',
+      image: item.image || ''
     }))
     .filter((item) => item.id)
+}
+
+/** 图片加载失败时隐藏该图，避免破版 */
+function hideRecImage(product) {
+  product.image = ''
+}
+
+/** 把最终响应写回消息对象：流式与回退两条链路共用 */
+function finishAssistant(message, result) {
+  message.streaming = false
+  message.text = result?.reply || message.text || '我按你的要求挑了几样，看看合不合胃口。'
+  message.products = normalizeProducts(result)
+  message.clarify = result?.clarify === true
+  llmAvailable.value = result?.llmAvailable ?? null
 }
 
 async function send(preset) {
@@ -143,17 +173,59 @@ async function send(preset) {
   sending.value = true
   scrollToBottom()
 
+  // 演示模式：不发真实请求，直接走非流式链路（withFallback 自动落 mock）
+  if (isDemoMode()) {
+    try {
+      const result = await chat({ message: content, sessionId: sessionId.value })
+      const demoMessage = { role: 'assistant', text: '', products: [] }
+      finishAssistant(demoMessage, result)
+      messages.value.push(demoMessage)
+    } catch (error) {
+      messages.value.push({
+        role: 'assistant',
+        text: '抱歉，这次没能帮你挑到合适的菜，换个说法再试试？'
+      })
+    } finally {
+      sending.value = false
+      scrollToBottom()
+    }
+    return
+  }
+
+  // 占位消息：流式期间逐块追加，失败时按引用移除整条替换
+  const assistant = { role: 'assistant', text: '', products: [], streaming: true }
+  messages.value.push(assistant)
+
   try {
-    const result = await chat({ message: content, sessionId: sessionId.value })
-    llmAvailable.value = result?.llmAvailable ?? null
-    const reply =
-      result?.reply || result?.message || '我按你的要求挑了几样，看看合不合胃口。'
-    messages.value.push({ role: 'assistant', text: reply, products: normalizeProducts(result) })
+    await chatStream(
+      { message: content, sessionId: sessionId.value },
+      {
+        onDelta(text) {
+          assistant.text += text
+          scrollToBottom()
+        },
+        onDone(result) {
+          finishAssistant(assistant, result)
+          scrollToBottom()
+        }
+      }
+    )
   } catch (error) {
-    messages.value.push({
-      role: 'assistant',
-      text: '抱歉，这次没能帮你挑到合适的菜，换个说法再试试？'
-    })
+    const index = messages.value.indexOf(assistant)
+    if (index !== -1) messages.value.splice(index, 1)
+    if (error?.status === 401) return
+    // 流式不可用（后端未重启/网络异常）：回退原非流式接口，保留 mock 降级
+    try {
+      const result = await chat({ message: content, sessionId: sessionId.value })
+      const fallbackMessage = { role: 'assistant', text: '', products: [] }
+      finishAssistant(fallbackMessage, result)
+      messages.value.push(fallbackMessage)
+    } catch (fallbackError) {
+      messages.value.push({
+        role: 'assistant',
+        text: '抱歉，这次没能帮你挑到合适的菜，换个说法再试试？'
+      })
+    }
   } finally {
     sending.value = false
     scrollToBottom()
@@ -269,6 +341,18 @@ function resetChat() {
   padding: 8px 10px;
   background: #fafafa;
   border-radius: 8px;
+}
+.rec-img {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.clarify-chips {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .rec-main {
   min-width: 0;

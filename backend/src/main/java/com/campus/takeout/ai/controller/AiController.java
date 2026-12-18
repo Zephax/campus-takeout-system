@@ -11,11 +11,14 @@ import com.campus.takeout.security.AuthInterceptor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.core.task.TaskExecutor;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
  * AI 点餐接口。完整路径带 context-path，例如 POST /api/ai/chat。
@@ -28,9 +31,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AiController {
 
     private final AiService aiService;
+    private final TaskExecutor taskExecutor;
 
-    public AiController(AiService aiService) {
+    public AiController(AiService aiService, TaskExecutor taskExecutor) {
         this.aiService = aiService;
+        this.taskExecutor = taskExecutor;
     }
 
     @Operation(summary = "对话点餐（支持多轮会话，规则解析条件 + 查库返回候选）")
@@ -38,6 +43,17 @@ public class AiController {
     public Result<AiChatResponse> chat(@RequestAttribute(AuthInterceptor.ATTR_USER_ID) Long userId,
                                        @Valid @RequestBody AiChatRequest request) {
         return Result.ok(aiService.chat(request, userId));
+    }
+
+    @Operation(summary = "对话点餐流式版（SSE：intent/delta/done 事件，LLM 不可用时 done 直接返回规则话术）")
+    @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter chatStream(@RequestAttribute(AuthInterceptor.ATTR_USER_ID) Long userId,
+                                 @Valid @RequestBody AiChatRequest request) {
+        // SseEmitter 在 handler 返回前只缓存事件，必须把处理交给线程池并立即返回，
+        // 否则 delta 会被缓到处理结束后一次性回放，流式退化为一次性下发且长期占用 servlet 线程
+        SseEmitter emitter = new SseEmitter(60_000L);
+        taskExecutor.execute(() -> aiService.chatStream(request, userId, emitter));
+        return emitter;
     }
 
     @Operation(summary = "智能推荐（支持预算/口味/品类结构化条件）")

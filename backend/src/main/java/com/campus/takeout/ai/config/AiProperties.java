@@ -37,4 +37,7 @@ public class AiProperties {
 
     /** AI 对话日志保留天数，<=0 表示不清理 */
     private int historyRetentionDays = 30;
+
+    /** 流式输出的总时长上限（连接与首 token 仍用 timeout），超时后停止流式并以规则话术收尾 */
+    private Duration streamTimeout = Duration.ofSeconds(30);
 }

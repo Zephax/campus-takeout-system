@@ -30,6 +30,9 @@ public class AiChatResponse {
     /** 是否放宽了预算等硬条件 */
     private boolean relaxed;
 
+    /** 是否澄清轮：意图为空时反问用户，products 为空，前端可渲染快捷追问 chips */
+    private boolean clarify;
+
     /** 后端是否配置了大模型（false 时前端可提示多轮理解有限） */
     private boolean llmAvailable;
 }

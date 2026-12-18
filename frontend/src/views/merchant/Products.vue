@@ -60,6 +60,11 @@
         <el-table-column label="分类" width="100">
           <template #default="{ row }">{{ row.categoryName || categoryNameOf(row.categoryId) }}</template>
         </el-table-column>
+        <el-table-column label="辣度" width="90" align="center">
+          <template #default="{ row }">
+            <el-tag size="small" :type="spicyTypeOf(row.spicyLevel)">{{ spicyLevelOf(row.spicyLevel).label }}</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="价格" width="100" align="right">
           <template #default="{ row }">¥{{ formatMoney(row.price) }}</template>
         </el-table-column>
@@ -72,7 +77,7 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="150" align="center" fixed="right">
+        <el-table-column label="操作" width="200" align="center" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
             <el-button
@@ -82,6 +87,14 @@
               @click="toggleStatus(row)"
             >
               {{ row.status === 1 ? '下架' : '上架' }}
+            </el-button>
+            <el-button
+              link
+              type="danger"
+              :loading="deletingId === row.id"
+              @click="handleDelete(row)"
+            >
+              删除
             </el-button>
           </template>
         </el-table-column>
@@ -116,6 +129,13 @@
             <el-option v-for="item in PRODUCT_CATEGORIES" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
+        <el-form-item label="辣度">
+          <el-radio-group v-model="form.spicyLevel">
+            <el-radio-button v-for="item in PRODUCT_SPICY_LEVELS" :key="item.value" :value="item.value">
+              {{ item.label }}
+            </el-radio-button>
+          </el-radio-group>
+        </el-form-item>
         <el-row :gutter="12">
           <el-col :span="12">
             <el-form-item label="价格" prop="price">
@@ -129,7 +149,32 @@
           </el-col>
         </el-row>
         <el-form-item label="菜品图片">
-          <el-input v-model="form.image" placeholder="图片地址（可选，留空显示文字占位）" />
+          <el-upload
+            ref="imageUploadRef"
+            class="image-uploader"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            :auto-upload="false"
+            :show-file-list="false"
+            :disabled="imageUploading"
+            :on-change="handleImageChange"
+          >
+            <div v-if="form.image" class="preview" title="点击照片可更换">
+              <img :src="form.image" alt="菜品图片" />
+              <div class="preview-mask">
+                <span class="preview-tip">点击更换</span>
+                <el-button class="preview-remove" link type="danger" size="small" @click.stop="removeImage">
+                  <el-icon><Delete /></el-icon>
+                  <span>删除</span>
+                </el-button>
+              </div>
+            </div>
+            <div v-else class="uploader-placeholder">
+              <el-icon v-if="imageUploading" class="is-loading"><Loading /></el-icon>
+              <el-icon v-else class="uploader-icon"><Plus /></el-icon>
+              <div class="uploader-text">{{ imageUploading ? '正在处理图片...' : '选择本地图片' }}</div>
+              <div class="uploader-tip">JPG / PNG / WEBP / GIF，单张 ≤ 5MB，自动压缩</div>
+            </div>
+          </el-upload>
         </el-form-item>
         <el-form-item label="菜品介绍" prop="description">
           <el-input
@@ -165,16 +210,20 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   createMerchantProduct,
+  deleteMerchantProduct,
   generateProductDescription,
   getMerchantProducts,
   PRODUCT_CATEGORIES,
+  PRODUCT_SPICY_LEVELS,
   productStatusOf,
+  spicyLevelOf,
   updateMerchantProduct,
   updateMerchantProductStatus
 } from '@/api/merchant'
 import { apiStatus } from '@/api/mock'
 import { isDemoMode } from '@/utils/demo'
 import { formatMoney } from '@/utils/format'
+import { compressImage, validateImageFile } from '@/utils/image'
 
 const products = ref([])
 const loading = ref(true)
@@ -182,18 +231,22 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 const togglingId = ref(0)
+const deletingId = ref(0)
 
 const query = reactive({ keyword: '', status: '' })
 
 const dialogVisible = ref(false)
 const saving = ref(false)
 const aiLoading = ref(false)
+const imageUploading = ref(false)
+const imageUploadRef = ref(null)
 const formRef = ref(null)
 
 const emptyForm = () => ({
   id: null,
   name: '',
   categoryId: PRODUCT_CATEGORIES[0].id,
+  spicyLevel: 0,
   price: 12,
   stock: 50,
   image: '',
@@ -213,6 +266,9 @@ const THUMB_COLORS = ['#409eff', '#67c23a', '#e6a23c', '#f56c6c', '#909399', '#8
 const thumbColor = (id) => THUMB_COLORS[Number(id || 0) % THUMB_COLORS.length]
 const categoryNameOf = (categoryId) =>
   PRODUCT_CATEGORIES.find((item) => item.id === Number(categoryId))?.name || '未分类'
+
+const SPICY_TYPES = { 0: 'info', 1: 'success', 2: 'warning', 3: 'danger' }
+const spicyTypeOf = (level) => SPICY_TYPES[Number(level)] ?? 'info'
 
 const hint = computed(() => {
   if (isDemoMode()) return '演示模式：菜品数据保存在浏览器本地，新增/编辑/上下架不会影响真实数据'
@@ -268,12 +324,37 @@ function openEdit(row) {
     id: row.id,
     name: row.name,
     categoryId: row.categoryId ?? PRODUCT_CATEGORIES[0].id,
+    spicyLevel: Number(row.spicyLevel) || 0,
     price: Number(row.price),
     stock: Number(row.stock),
     image: row.image || '',
     description: row.description || ''
   })
   dialogVisible.value = true
+}
+
+async function handleImageChange(uploadFile) {
+  const file = uploadFile?.raw
+  const message = validateImageFile(file)
+  if (message) {
+    ElMessage.error(message)
+    imageUploadRef.value?.clearFiles()
+    return
+  }
+  imageUploading.value = true
+  try {
+    form.image = await compressImage(file)
+  } catch (error) {
+    ElMessage.error(error?.message || '图片处理失败，请换一张图片')
+  } finally {
+    imageUploading.value = false
+    imageUploadRef.value?.clearFiles()
+  }
+}
+
+function removeImage() {
+  form.image = ''
+  imageUploadRef.value?.clearFiles()
 }
 
 async function handleSubmit() {
@@ -285,9 +366,10 @@ async function handleSubmit() {
   const payload = {
     name: form.name.trim(),
     categoryId: form.categoryId,
+    spicyLevel: Number(form.spicyLevel) || 0,
     price: Number(form.price),
     stock: Number(form.stock),
-    image: form.image.trim(),
+    image: form.image,
     description: form.description.trim()
   }
   saving.value = true
@@ -332,6 +414,30 @@ async function toggleStatus(row) {
     // 错误提示已由 request.js / mock 层给出
   } finally {
     togglingId.value = 0
+  }
+}
+
+async function handleDelete(row) {
+  try {
+    await ElMessageBox.confirm(
+      `删除后「${row.name}」将永久移除且不可恢复，历史订单与购物车中的该菜品不受影响，确定删除吗？`,
+      '删除菜品',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消', confirmButtonClass: 'el-button--danger' }
+    )
+  } catch (error) {
+    return
+  }
+  deletingId.value = row.id
+  try {
+    await deleteMerchantProduct(row.id)
+    ElMessage.success('菜品已删除')
+    // 删除后若当前页被删空则回退一页，保证列表不显示空页
+    if (products.value.length === 1 && page.value > 1) page.value -= 1
+    loadProducts()
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  } finally {
+    deletingId.value = 0
   }
 }
 
@@ -440,6 +546,74 @@ onMounted(loadProducts)
 }
 .full {
   width: 100%;
+}
+.image-uploader :deep(.el-upload) {
+  display: block;
+}
+.uploader-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px 0;
+  max-width: 260px;
+  border: 1px dashed #c0c4cc;
+  border-radius: 6px;
+  color: #909399;
+  background: #fafafa;
+  transition: border-color 0.2s, color 0.2s;
+}
+.image-uploader :deep(.el-upload:hover) .uploader-placeholder {
+  border-color: #409eff;
+  color: #409eff;
+}
+.uploader-icon {
+  font-size: 24px;
+}
+.uploader-text {
+  font-size: 13px;
+}
+.uploader-tip {
+  font-size: 12px;
+  color: #c0c4cc;
+}
+.preview {
+  position: relative;
+  max-width: 260px;
+  height: 150px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid #ebeef5;
+  cursor: pointer;
+}
+.preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.preview-mask {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.preview:hover .preview-mask {
+  opacity: 1;
+}
+.preview-tip {
+  color: #fff;
+}
+.preview-remove {
+  color: #f56c6c;
 }
 .ai-row {
   display: flex;

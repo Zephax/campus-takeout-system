@@ -45,6 +45,14 @@
             <div class="info">
               <div class="name">
                 {{ item.productName }}
+                <el-tag
+                  v-if="item.spicyLevel > 0"
+                  size="small"
+                  :type="spicyOf(item.spicyLevel).type"
+                  effect="plain"
+                >
+                  {{ spicyOf(item.spicyLevel).label }}
+                </el-tag>
                 <el-tag v-if="item.status !== 1" size="small" type="danger">已下架</el-tag>
               </div>
               <div class="unit">单价 ¥{{ formatMoney(item.price) }}</div>
@@ -205,6 +213,17 @@ const confirmPay = computed(() => {
 })
 
 const round2 = (value) => Math.round(Number(value || 0) * 100) / 100
+
+const SPICY_LEVELS = [
+  { value: 0, label: '不辣', type: 'info' },
+  { value: 1, label: '微辣', type: 'success' },
+  { value: 2, label: '中辣', type: 'warning' },
+  { value: 3, label: '超辣', type: 'danger' }
+]
+
+function spicyOf(level) {
+  return SPICY_LEVELS.find((item) => item.value === Number(level)) || SPICY_LEVELS[0]
+}
 
 function defaultCheckout(cart) {
   let deliveryType = ''

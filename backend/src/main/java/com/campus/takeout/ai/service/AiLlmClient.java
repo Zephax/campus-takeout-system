@@ -14,9 +14,16 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 /**
  * OpenAI 兼容接口的最小客户端。
@@ -162,6 +169,112 @@ public class AiLlmClient {
             return parseReply(content);
         } catch (Exception e) {
             log.warn("AI 推荐话术生成失败，已降级为规则文案：{}", e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * 流式组织话术：把大模型的增量文本逐块交给回调，结束后返回完整 LlmReply。
+     * <p>
+     * RestClient 不支持读取响应流，这里用 JDK 内置 HttpClient 消费 OpenAI 兼容的
+     * stream 响应（不引入 WebFlux 依赖）。连接超时复用 timeout，总时长受 streamTimeout 控制；
+     * 任何异常都返回 null，由调用方用规则话术收尾，绝不阻断点餐。
+     */
+    public LlmReply streamOrganize(AiIntent intent, List<AiRecommendation> candidates,
+                                   Consumer<String> deltaConsumer) {
+        if (!available() || candidates.isEmpty()) {
+            return null;
+        }
+        try {
+            String userPrompt = buildChatUserPrompt(intent, candidates);
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("model", properties.getModel());
+            payload.put("temperature", 0.2);
+            payload.put("stream", true);
+            payload.put("messages", List.of(
+                    Map.of("role", "system", "content", CHAT_SYSTEM_PROMPT),
+                    Map.of("role", "user", "content", userPrompt)
+            ));
+
+            String url = properties.getBaseUrl().replaceAll("/+$", "") + "/chat/completions";
+            // 强制 HTTP/1.1：部分 OpenAI 兼容服务在 HTTP/2 下流式响应会异常（200 但 body 为空）
+            HttpClient client = HttpClient.newBuilder()
+                    .version(HttpClient.Version.HTTP_1_1)
+                    .connectTimeout(properties.getTimeout())
+                    .build();
+            HttpRequest httpRequest = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(properties.getStreamTimeout())
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + properties.getApiKey())
+                    .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
+                    .build();
+
+            HttpResponse<Stream<String>> response = client.send(httpRequest,
+                    HttpResponse.BodyHandlers.ofLines());
+            if (response.statusCode() / 100 != 2) {
+                log.warn("AI 流式调用返回非 2xx：{}", response.statusCode());
+                return null;
+            }
+
+            StringBuilder full = new StringBuilder();
+            int lines = 0;
+            int deltas = 0;
+            try (Stream<String> linesStream = response.body()) {
+                for (String line : (Iterable<String>) linesStream::iterator) {
+                    lines++;
+                    String delta = extractSseDelta(line);
+                    if (delta == null) {
+                        continue;
+                    }
+                    if (delta.isEmpty()) {
+                        // [DONE] 信号，正常收尾
+                        break;
+                    }
+                    deltas++;
+                    full.append(delta);
+                    if (deltaConsumer != null) {
+                        deltaConsumer.accept(delta);
+                    }
+                }
+            }
+            log.debug("AI 流式结束 lines={} deltas={} fullLen={}", lines, deltas, full.length());
+            return full.length() == 0 ? null : parseReply(full.toString());
+        } catch (Exception e) {
+            log.warn("AI 流式话术生成失败，已降级为规则文案：{}", e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * 解析一行 OpenAI 兼容 SSE 帧：
+     * <ul>
+     *   <li>data: [DONE] → 返回空串（流结束信号）</li>
+     *   <li>data: {...} 且带非空增量文本 → 返回增量内容</li>
+     *   <li>其余行（注释、事件名、无增量、增量为空串如首帧仅带 role）→ 返回 null 表示跳过</li>
+     * </ul>
+     */
+    String extractSseDelta(String line) {
+        if (line == null || line.isBlank()) {
+            return null;
+        }
+        String trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) {
+            return null;
+        }
+        String data = trimmed.substring(5).trim();
+        if ("[DONE]".equals(data)) {
+            return "";
+        }
+        try {
+            JsonNode root = objectMapper.readTree(data);
+            JsonNode delta = root.path("choices").path(0).path("delta").path("content");
+            if (delta.isMissingNode() || delta.isNull() || delta.asText().isEmpty()) {
+                // 首帧通常只带 role、content 为空串，跳过而不是当成流结束
+                return null;
+            }
+            return delta.asText();
+        } catch (Exception e) {
+            log.debug("AI 流式帧不是合法 JSON，忽略该帧");
             return null;
         }
     }

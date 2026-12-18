@@ -17,10 +17,12 @@ import com.campus.takeout.product.entity.Product;
 import com.campus.takeout.product.mapper.ProductMapper;
 import com.campus.takeout.shop.entity.Shop;
 import com.campus.takeout.shop.mapper.ShopMapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -49,6 +51,12 @@ public class AiService {
     /** 一次最多取 200 条在售菜品参与打分，避免全表扫描与内存放大 */
     private static final int MAX_CANDIDATE_POOL = 200;
 
+    /** 澄清追问文案变体，按会话历史条数轮换，避免连续追问重复 */
+    private static final List<String> CLARIFY_TEXTS = List.of(
+            "好的～告诉我预算、口味（比如不要辣）或想吃的类型（饭、面、饮品…），我马上帮你挑。",
+            "没问题！说一下你的预算和口味偏好，或者想吃哪一类？我来推荐。"
+    );
+
     private final ProductMapper productMapper;
     private final CategoryMapper categoryMapper;
     private final ShopMapper shopMapper;
@@ -57,11 +65,12 @@ public class AiService {
     private final LlmIntentExtractor llmIntentExtractor;
     private final AiChatLogMapper chatLogMapper;
     private final AiProperties properties;
+    private final ObjectMapper objectMapper;
 
     public AiService(ProductMapper productMapper, CategoryMapper categoryMapper, ShopMapper shopMapper,
                      AiIntentParser intentParser, AiLlmClient llmClient,
                      LlmIntentExtractor llmIntentExtractor, AiChatLogMapper chatLogMapper,
-                     AiProperties properties) {
+                     AiProperties properties, ObjectMapper objectMapper) {
         this.productMapper = productMapper;
         this.categoryMapper = categoryMapper;
         this.shopMapper = shopMapper;
@@ -70,17 +79,82 @@ public class AiService {
         this.llmIntentExtractor = llmIntentExtractor;
         this.chatLogMapper = chatLogMapper;
         this.properties = properties;
+        this.objectMapper = objectMapper;
     }
 
-    /** 对话点餐：加载历史 → 意图解析（规则/LLM，带上下文）→ 候选菜品 → 写历史 */
+    /** 对话点餐：加载历史 → 意图解析（规则/LLM，带上下文）→ 候选菜品 → 写历史；意图为空时反问澄清 */
     public AiChatResponse chat(AiChatRequest request, Long userId) {
         List<AiLlmClient.ChatTurn> history = loadHistory(userId, request.getSessionId());
         Resolved resolved = resolveIntent(request.getMessage(), history);
-        AiChatResponse response = recommend(resolved.intent(), request.getShopId(), request.getLimit());
-        response.setIntentSource(resolved.source());
+        AiChatResponse response;
+        if (resolved.intent().isEmpty()) {
+            response = clarifyResponse(resolved.intent(), request.getSessionId(), history.size());
+        } else {
+            response = recommend(resolved.intent(), request.getShopId(), request.getLimit());
+            response.setIntentSource(resolved.source());
+        }
         response.setSessionId(request.getSessionId());
         saveHistory(userId, request.getSessionId(), request.getMessage(), response.getReply());
         return response;
+    }
+
+    /**
+     * SSE 流式对话：意图解析与查库同步完成，LLM 话术逐块推送 delta，最终以 done 事件收尾。
+     * 事件顺序保证 intent → delta → done；澄清轮不推 delta 直接 done；任何异常推 error 事件并完成，不抛给容器。
+     */
+    public void chatStream(AiChatRequest request, Long userId, SseEmitter emitter) {
+        try {
+            List<AiLlmClient.ChatTurn> history = loadHistory(userId, request.getSessionId());
+            Resolved resolved = resolveIntent(request.getMessage(), history);
+            AiChatResponse response;
+            if (resolved.intent().isEmpty()) {
+                sendEvent(emitter, "intent", Map.of("intentSource", "RULE"));
+                response = clarifyResponse(resolved.intent(), request.getSessionId(), history.size());
+            } else {
+                sendEvent(emitter, "intent", Map.of("intentSource", resolved.source()));
+                RecommendBase base = recommendBase(resolved.intent(), request.getShopId(), request.getLimit());
+                AiLlmClient.LlmReply llmReply = llmClient.streamOrganize(resolved.intent(), base.products(),
+                        delta -> sendEvent(emitter, "delta", Map.of("text", delta)));
+                response = buildResponse(base, resolved.intent(), llmReply);
+                response.setIntentSource(resolved.source());
+            }
+            response.setSessionId(request.getSessionId());
+            // 先写历史再发 done：done 送达即表示本轮已入库，避免客户端回退重发造成重复历史
+            saveHistory(userId, request.getSessionId(), request.getMessage(), response.getReply());
+            sendEvent(emitter, "done", response);
+        } catch (Exception e) {
+            log.warn("AI 流式对话异常：{}", e.getMessage());
+            sendEvent(emitter, "error", Map.of("message", "AI 服务暂时不可用，请稍后再试"));
+        } finally {
+            try {
+                emitter.complete();
+            } catch (Exception ignored) {
+                // 客户端已断开，无需处理
+            }
+        }
+    }
+
+    /** 意图完全为空时反问用户：文案按会话历史条数轮换；写历史后由下一轮上下文承接 */
+    private AiChatResponse clarifyResponse(AiIntent intent, String sessionId, int historySize) {
+        AiChatResponse response = new AiChatResponse();
+        response.setReply(CLARIFY_TEXTS.get(Math.floorMod(historySize, CLARIFY_TEXTS.size())));
+        response.setIntent(intent);
+        response.setProducts(List.of());
+        response.setSource("RULE");
+        response.setIntentSource("RULE");
+        response.setSessionId(sessionId);
+        response.setClarify(true);
+        response.setLlmAvailable(llmClient.available());
+        return response;
+    }
+
+    /** SSE 事件推送（data 序列化为 JSON 字符串）；客户端断开时静默忽略，剩余流程照常收尾 */
+    private void sendEvent(SseEmitter emitter, String name, Object data) {
+        try {
+            emitter.send(SseEmitter.event().name(name).data(objectMapper.writeValueAsString(data)));
+        } catch (Exception e) {
+            log.debug("SSE 推送失败（客户端可能已断开）：{}", e.getMessage());
+        }
     }
 
     /** 结构化推荐：预算 / 口味 / 品类可直接传，也可只依赖 message（无历史上下文） */
@@ -140,6 +214,12 @@ public class AiService {
     }
 
     private AiChatResponse recommend(AiIntent intent, Long shopId, Integer limit) {
+        RecommendBase base = recommendBase(intent, shopId, limit);
+        return buildResponse(base, intent, llmClient.organize(intent, base.products()));
+    }
+
+    /** 规则推荐阶段：查库 → 打分 → 规则理由与话术，全程不涉及远程调用 */
+    private RecommendBase recommendBase(AiIntent intent, Long shopId, Integer limit) {
         int size = limit == null ? DEFAULT_LIMIT : Math.max(1, Math.min(limit, MAX_LIMIT));
 
         List<Product> raw = queryCandidates(intent, shopId, false);
@@ -162,17 +242,20 @@ public class AiService {
         List<AiRecommendation> products = rankResult.products().stream()
                 .map(product -> toView(product, categoryNames, shopNames, intent, budgetRelaxedForView))
                 .toList();
+        return new RecommendBase(products, ruleReply(products, intent, relaxed), relaxed);
+    }
 
+    /** LLM 组织话术阶段：llmReply 为空（未配置/失败）时保留规则文案 */
+    private AiChatResponse buildResponse(RecommendBase base, AiIntent intent, AiLlmClient.LlmReply llmReply) {
         String source = "RULE";
-        String reply = ruleReply(products, intent, relaxed);
-        AiLlmClient.LlmReply llmReply = llmClient.organize(intent, products);
+        String reply = base.ruleReply();
         if (llmReply != null) {
             boolean llmUsed = false;
             if (StringUtils.hasText(llmReply.reply())) {
                 reply = llmReply.reply().trim();
                 llmUsed = true;
             }
-            for (AiRecommendation product : products) {
+            for (AiRecommendation product : base.products()) {
                 String reason = llmReply.reasons().get(product.getId());
                 if (StringUtils.hasText(reason)) {
                     product.setReason(reason);
@@ -187,11 +270,15 @@ public class AiService {
         AiChatResponse response = new AiChatResponse();
         response.setReply(reply);
         response.setIntent(intent);
-        response.setProducts(products);
+        response.setProducts(base.products());
         response.setSource(source);
-        response.setRelaxed(relaxed);
+        response.setRelaxed(base.relaxed());
         response.setLlmAvailable(llmClient.available());
         return response;
+    }
+
+    /** 规则推荐阶段的中间结果 */
+    private record RecommendBase(List<AiRecommendation> products, String ruleReply, boolean relaxed) {
     }
 
     /** 菜品文案生成：远程模型可用时用模型，否则模板兜底 */

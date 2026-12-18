@@ -35,6 +35,9 @@ public class AiRecommendation {
     /** 加购数量：来自用户意图（“两份”），未提及时为 1 */
     private Integer quantity;
 
+    /** 辣度：0不辣 1微辣 2中辣 3超辣 */
+    private Integer spicyLevel;
+
     /** 推荐理由：优先由大模型基于候选组织，失败时用规则文案 */
     private String reason;
 }

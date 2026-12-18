@@ -106,6 +106,23 @@ public final class IntentVocabulary {
         return result;
     }
 
+    /** 把归一化口味/品类 token 展开为全部同义词，供文本匹配打分（归一化词未必字面出现在文本中） */
+    public static List<String> expandTokens(List<String> tokens) {
+        List<String> result = new ArrayList<>();
+        for (String[][] groups : new String[][][]{FLAVOR_GROUPS, CATEGORY_GROUPS}) {
+            for (String[] group : groups) {
+                if (tokens.contains(group[0])) {
+                    for (String synonym : group) {
+                        if (!result.contains(synonym)) {
+                            result.add(synonym);
+                        }
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
     private static List<String> normalized(String[][] groups) {
         List<String> result = new ArrayList<>(groups.length);
         for (String[] group : groups) {

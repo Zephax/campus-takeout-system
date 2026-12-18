@@ -52,6 +52,8 @@ public class AiLlmClient {
             {"reply":"不超过60字的中文推荐语","items":[{"productId":1,"reason":"不超过20字的推荐理由"}]}
             5. items 最多 3 条，productId 必须来自候选；候选为空时 items 返回 []，
                reply 提示用户放宽预算或换个口味。
+            6. 候选包含所属店铺（shopName），跨店推荐时 reply 中可提及店铺名，便于用户区分；
+               店铺名只能来自候选，不得编造。
             """;
 
     private static final String DESCRIPTION_SYSTEM_PROMPT = """

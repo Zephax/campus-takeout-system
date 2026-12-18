@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -441,31 +442,54 @@ public class AiService {
     }
 
     private List<Product> queryCandidates(AiIntent intent, Long shopId, boolean ignoreBudget) {
+        // 只推荐营业中的店铺（与前端店铺列表一致，休息中的店不参与推荐）
+        List<Long> openShopIds = shopMapper.selectList(new LambdaQueryWrapper<Shop>()
+                        .eq(Shop::getBusinessStatus, Shop.STATUS_OPEN))
+                .stream().map(Shop::getId).toList();
+        if (openShopIds.isEmpty()) {
+            return List.of();
+        }
         LambdaQueryWrapper<Product> wrapper = new LambdaQueryWrapper<Product>()
                 .eq(Product::getStatus, Product.STATUS_ON_SHELF)
                 .gt(Product::getStock, 0)
+                .in(Product::getShopId, openShopIds)
                 .eq(shopId != null, Product::getShopId, shopId)
                 .le(!ignoreBudget && intent.getBudget() != null, Product::getPrice, intent.getBudget())
                 .orderByDesc(Product::getSales)
-                .orderByAsc(Product::getId)
-                .last("LIMIT " + MAX_CANDIDATE_POOL);
-        return productMapper.selectList(wrapper);
+                .orderByAsc(Product::getId);
+        List<Product> all = productMapper.selectList(wrapper);
+        // 候选池均衡：超过上限时按店铺各取 TopN，避免老店销量垄断候选池
+        if (all.size() <= MAX_CANDIDATE_POOL) {
+            return all;
+        }
+        return balanceCandidates(all);
+    }
+
+    /** 候选池按店铺均衡截断：每家店按销量取前 N 条，合并后总量不超过上限 */
+    private List<Product> balanceCandidates(List<Product> products) {
+        Map<Long, List<Product>> byShop = new LinkedHashMap<>();
+        for (Product product : products) {
+            byShop.computeIfAbsent(product.getShopId(), k -> new ArrayList<>()).add(product);
+        }
+        int perShop = Math.max(1, MAX_CANDIDATE_POOL / Math.max(1, byShop.size()));
+        List<Product> balanced = new ArrayList<>();
+        for (List<Product> items : byShop.values()) {
+            balanced.addAll(items.stream().limit(perShop).toList());
+        }
+        return balanced;
     }
 
     private RankResult rank(List<Product> products, Map<Long, String> categoryNames,
                             AiIntent intent, int limit, Map<Long, AiReviewMapper.RatingRow> ratings) {
-        List<String> tokens = new ArrayList<>(intent.getFlavors());
-        for (String category : intent.getCategories()) {
-            if (!tokens.contains(category)) {
-                tokens.add(category);
-            }
-        }
+        // 每个归一化 token 独立计分（同义词展开后任一命中即计一次），避免“炸鸡”同时命中“炸鸡/炸”双计
+        List<String> flavorTokens = new ArrayList<>(intent.getFlavors());
+        List<String> categoryTokens = new ArrayList<>(intent.getCategories());
         // 排除条件展开为同义词做硬过滤（归一化词未必直接出现在文本中）
         List<String> excludeWords = IntentVocabulary.expandExcludes(intent.getExcludes());
         // 时段关联品类仅做加分，不进入 tokens（不参与 matched 判定，避免把主食类早餐菜品整体过滤掉）
         List<String> mealCategories = intent.getMealTime() == null ? List.of()
                 : IntentVocabulary.MEAL_CATEGORIES.getOrDefault(intent.getMealTime(), List.of());
-        boolean hasTokens = !tokens.isEmpty();
+        boolean hasTokens = !flavorTokens.isEmpty() || !categoryTokens.isEmpty();
 
         List<Scored> scored = new ArrayList<>(products.size());
         for (Product product : products) {
@@ -483,14 +507,11 @@ public class AiService {
             }
 
             int tokenScore = 0;
-            for (String token : tokens) {
-                if (name.contains(token)) {
-                    tokenScore += 4;
-                } else if (categoryName.contains(token)) {
-                    tokenScore += 3;
-                } else if (description.contains(token)) {
-                    tokenScore += 1;
-                }
+            for (String token : flavorTokens) {
+                tokenScore += matchScore(name, categoryName, description, IntentVocabulary.expandTokens(List.of(token)));
+            }
+            for (String token : categoryTokens) {
+                tokenScore += matchScore(name, categoryName, description, IntentVocabulary.expandTokens(List.of(token)));
             }
             int mealBonus = 0;
             for (String mealCategory : mealCategories) {
@@ -513,9 +534,53 @@ public class AiService {
                 .comparingInt(Scored::score).reversed()
                 .thenComparing((Scored item) -> salesOf(item.product()), Comparator.reverseOrder())
                 .thenComparing(item -> item.product().getPrice()));
+        // 店铺多样性重排：轮转取各店得分最高菜品，避免推荐结果清一色来自同一家店
+        List<Scored> diversified = diversifyByShop(scored);
 
-        List<Product> result = scored.stream().limit(limit).map(Scored::product).toList();
+        List<Product> result = diversified.stream().limit(limit).map(Scored::product).toList();
         return new RankResult(result, matched);
+    }
+
+    /** 单个归一化 token 的匹配得分：同义词任一命中即加分，同一 token 只计一次（名称 4 / 品类 3 / 描述 1） */
+    private int matchScore(String name, String categoryName, String description, List<String> synonyms) {
+        for (String synonym : synonyms) {
+            if (name.contains(synonym)) {
+                return 4;
+            }
+        }
+        for (String synonym : synonyms) {
+            if (categoryName.contains(synonym)) {
+                return 3;
+            }
+        }
+        for (String synonym : synonyms) {
+            if (description.contains(synonym)) {
+                return 1;
+            }
+        }
+        return 0;
+    }
+
+    /** 按店铺轮转重排：依次取各店当前得分最高的菜品，保证推荐结果店间分散 */
+    List<Scored> diversifyByShop(List<Scored> scored) {
+        Map<Long, List<Scored>> byShop = new LinkedHashMap<>();
+        for (Scored item : scored) {
+            byShop.computeIfAbsent(item.product().getShopId(), k -> new ArrayList<>()).add(item);
+        }
+        List<Scored> result = new ArrayList<>(scored.size());
+        int round = 0;
+        boolean added;
+        do {
+            added = false;
+            for (List<Scored> items : byShop.values()) {
+                if (round < items.size()) {
+                    result.add(items.get(round));
+                    added = true;
+                }
+            }
+            round++;
+        } while (added);
+        return result;
     }
 
     private Map<Long, AiReviewMapper.RatingRow> loadProductRatings(List<Product> products) {
@@ -567,6 +632,7 @@ public class AiService {
             view.setReviewCount(rating.reviewCount());
         }
         view.setQuantity(intent.getQuantity() == null ? 1 : intent.getQuantity());
+        view.setSpicyLevel(product.getSpicyLevel());
         view.setReason(ruleReason(product, intent, budgetRelaxed, rating));
         return view;
     }
@@ -624,8 +690,13 @@ public class AiService {
             }
             return "暂时没找到符合条件的在售菜品，可以放宽预算或换个关键词再试试。";
         }
+        // 跨店推荐时带上店铺名，方便用户区分；单店时只列菜名
+        Set<String> shopNames = products.stream()
+                .map(AiRecommendation::getShopName)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
         String names = products.stream()
-                .map(AiRecommendation::getName)
+                .map(p -> shopNames.size() > 1 ? p.getShopName() + " 的 " + p.getName() : p.getName())
                 .collect(Collectors.joining("、"));
         if (relaxed) {
             return "没有完全符合的，先按口味和口碑给你挑了：" + names
@@ -674,7 +745,8 @@ public class AiService {
         return value == null ? "" : value;
     }
 
-    private record Scored(Product product, int score, int tokenScore) {
+    /** 打分结果：tokenScore 参与命中判定，score 含时段/评分加权用于排序 */
+    record Scored(Product product, int score, int tokenScore) {
     }
 
     private record RankResult(List<Product> products, boolean matched) {

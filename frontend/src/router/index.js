@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { resetApiStatus } from '@/api/mock'
+import { SITE_TITLE } from '@/utils/constants'
 
 const routes = [
   {
@@ -43,7 +44,7 @@ const router = createRouter({
 router.beforeEach((to) => {
   // 每次进入新页面重置降级标记，页内的“演示数据”提示只反映本次加载结果
   resetApiStatus()
-  document.title = to.meta.title ? `${to.meta.title} · 校园外卖` : '校园外卖点餐系统'
+  document.title = to.meta.title ? `${to.meta.title} · ${SITE_TITLE}` : SITE_TITLE
   if (to.meta.public) return true
   const userStore = useUserStore()
   if (!userStore.token || !userStore.role) {

@@ -1,3 +1,69 @@
+/* ============================================================
+   校园外卖 · 前端设计令牌与全局样式（暖色外卖风 + 少量科技点缀）
+   ------------------------------------------------------------
+   主视觉：暖橙 / 品牌黄 / 浅中性色，参考美团、饿了么等外卖平台；
+   蓝色系（#3B82F6 / #00E5FF）仅用于链接、输入聚焦光圈、AI 助手等
+   小面积科技点缀。仅在令牌与全局层面覆盖 Element Plus，不换框架。
+   ============================================================ */
+
+:root {
+  /* —— 品牌（暖色外卖风） —— */
+  --brand-primary: #ff7a00;
+  --brand-primary-strong: #e56400;
+  --brand-yellow: #ffc300;
+  --brand-price: #ff4d2d;
+  --brand-blue: #3b82f6; /* 小面积科技点缀：链接 / 聚焦光圈 */
+  --brand-cyan: #00e5ff; /* 极小面积点缀：AI 助手图标等 */
+  --brand-violet: #ff8a00; /* 兼容旧引用（暖橙） */
+  --grad-brand: linear-gradient(135deg, #ffc300 0%, #ff8a00 100%);
+  --grad-brand-btn: linear-gradient(135deg, #ffa200 0%, #ff6a00 100%);
+  /* 兼容别名：沿用旧变量名的组件自动转为暖色 */
+  --grad-blue-violet: var(--grad-brand-btn);
+  --grad-cyan-blue: var(--grad-brand);
+
+  /* —— 侧边栏（白底暖色） —— */
+  --side-bg: #ffffff;
+  --side-bg-top: #ffffff; /* 兼容旧引用 */
+  --side-bg-bottom: #ffffff;
+  --side-text: #4b5563;
+  --side-text-dim: #9aa3af;
+  --side-active-bg: #fff6e0;
+
+  /* —— 内容区（浅中性） —— */
+  --content-bg: #f7f7f8;
+  --card-bg: #ffffff;
+  --border-color: #efede8;
+
+  /* —— 文字 —— */
+  --text-primary: #1f2329;
+  --text-regular: #5c626b;
+  --text-secondary: #8a9099;
+
+  /* —— 等宽数字字体 —— */
+  --font-mono: 'SFMono-Regular', 'JetBrains Mono', 'Cascadia Code', Consolas,
+    'Roboto Mono', Menlo, monospace;
+
+  /* —— 圆角 / 阴影（暖中性） —— */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-card: 0 2px 10px rgba(120, 80, 20, 0.06);
+  --shadow-card-hover: 0 12px 28px rgba(255, 122, 0, 0.16);
+  --glow-primary: 0 6px 18px rgba(255, 122, 0, 0.36);
+  --glow-cyan: 0 0 12px rgba(0, 229, 255, 0.38); /* 兼容别名：仅少量科技点缀用 */
+
+  /* —— Element Plus 主色（暖橙） —— */
+  --el-color-primary: #ff7a00;
+  --el-color-primary-light-3: #ff9a33;
+  --el-color-primary-light-5: #ffb666;
+  --el-color-primary-light-7: #ffd1a3;
+  --el-color-primary-light-8: #ffe0bf;
+  --el-color-primary-light-9: #fff2e5;
+  --el-color-primary-dark-2: #cc6200;
+  --el-border-radius-base: var(--radius-sm);
+  --el-card-border-radius: var(--radius-md);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -13,8 +79,8 @@ body,
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
     'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-  color: #303133;
-  background-color: #f5f7fa;
+  color: var(--text-primary);
+  background-color: var(--content-bg);
 }
 
 a {
@@ -23,5 +89,253 @@ a {
 }
 
 .page-container {
-  padding: 20px;
+  padding: 24px;
+}
+
+/* —— 等宽数字（价格 / 统计） —— */
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* —— 营业中呼吸点（保留） —— */
+.pulse-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  vertical-align: middle;
+  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6);
+  animation: pulse 1.8s ease-out infinite;
+}
+
+/* —— 卡片交互：hover 轻上浮 + 暖色细描边（去掉蓝光） —— */
+.tech-card {
+  position: relative;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.tech-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--grad-brand);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+.tech-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-card-hover);
+}
+.tech-card:hover::before {
+  opacity: 0.65;
+}
+
+/* —— Element Plus 主按钮：橙黄渐变 + 暖色辉光 —— */
+.el-button--primary:not(.is-disabled) {
+  box-shadow: 0 4px 12px rgba(255, 122, 0, 0.24);
+  transition: box-shadow 0.25s ease, transform 0.25s ease, filter 0.25s ease;
+}
+.el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled):hover {
+  box-shadow: var(--glow-primary);
+}
+
+/* —— 自定义滚动条（暖灰） —— */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #d5d0c8;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #bdb7ad;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* —— 路由切换过渡 —— */
+.fade-slide-enter-active,
+.fade-slide-leave-active {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.fade-slide-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+}
+.fade-slide-leave-to {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+/* —— 卡片入场 —— */
+.card-enter {
+  animation: cardIn 0.45s ease both;
+}
+
+/* —— 关键帧 —— */
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(34, 197, 94, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+  }
+}
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(14px, -20px);
+  }
+}
+@keyframes gridShift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 40px 40px;
+  }
+}
+
+/* ============================================================
+   Element Plus 全局换肤（卡片 / 表格 / 输入 / 标签 / Tabs / 分页 / 弹窗）
+   ============================================================ */
+
+/* —— 卡片：14px 圆角 + 暖中性轻阴影 —— */
+.el-card {
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-card);
+}
+
+/* —— 表格：暖灰表头 + hover 淡暖黄 + 弱化边线 —— */
+.el-table {
+  --el-table-border-color: #f2f0ec;
+  --el-table-header-bg-color: #fafafa;
+  --el-table-header-text-color: var(--text-primary);
+  --el-table-row-hover-bg-color: #fff8ec;
+}
+.el-table th.el-table__cell {
+  background: #fafafa;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* —— 输入框 / 下拉 / 文本域：聚焦蓝色光圈（小面积科技点缀） —— */
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  border-radius: 8px;
+}
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused,
+.el-textarea__inner:focus {
+  box-shadow:
+    0 0 0 1px var(--brand-blue) inset,
+    0 0 0 3px rgba(59, 130, 246, 0.16) !important;
+}
+
+/* —— 按钮：主按钮橙黄渐变（非 plain/link/text），plain 保持浅色 —— */
+.el-button {
+  border-radius: 8px;
+}
+.el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled) {
+  background: var(--grad-brand-btn);
+  border-color: transparent;
+}
+.el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled):hover {
+  background: var(--grad-brand-btn);
+  filter: brightness(1.06);
+}
+
+/* —— Tabs：橙色指示条 —— */
+.el-tabs__active-bar {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--grad-brand);
+}
+.el-tabs__item.is-active {
+  color: var(--brand-primary);
+  font-weight: 600;
+}
+.el-tabs__nav-wrap::after {
+  height: 1px;
+  background: #f2f0ec;
+}
+
+/* —— 分页：圆角 + 激活橙底 —— */
+.el-pagination.is-background .el-pager li,
+.el-pagination.is-background .btn-prev,
+.el-pagination.is-background .btn-next {
+  border-radius: 8px;
+}
+.el-pagination.is-background .el-pager li.is-active {
+  background: var(--grad-brand-btn);
+}
+
+/* —— 标签 —— */
+.el-tag {
+  border-radius: 6px;
+}
+
+/* —— 对话框 / 抽屉 —— */
+.el-dialog {
+  border-radius: 14px;
+  overflow: hidden;
+}
+.el-dialog__header {
+  margin-right: 0;
+  padding: 18px 22px 10px;
+  font-weight: 600;
+}
+.el-drawer__header {
+  margin-bottom: 12px;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* —— 页面标题 page-head：橙色渐变竖条 + 灰色副标题 —— */
+.page-head h2 {
+  position: relative;
+  padding-left: 14px;
+}
+.page-head h2::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 20px;
+  border-radius: 2px;
+  background: var(--grad-brand);
+  box-shadow: 0 0 8px rgba(255, 138, 0, 0.4);
+}
+.page-head .sub {
+  color: var(--text-secondary);
 }

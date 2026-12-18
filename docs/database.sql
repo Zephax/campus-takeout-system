@@ -241,36 +241,36 @@ INSERT INTO category (shop_id, name, sort, status) VALUES
   (1, '沙拉轻食', 5, 1),
   (1, '小吃炸物', 6, 1);
 
-INSERT INTO product (shop_id, category_id, name, description, price, stock, sales, status) VALUES
-  (1, 1, '蛋炒饭',       '粒粒分明，鸡蛋香浓郁',       12.00, 100, 0, 1),
-  (1, 1, '牛肉面',       '大块牛肉，汤浓味美',         15.00, 80,  0, 1),
-  (1, 2, '青椒肉丝',     '家常下饭小炒',               16.00, 60,  0, 1),
-  (1, 2, '番茄炒蛋',     '酸甜可口，老少皆宜',         13.00, 70,  0, 1),
-  (1, 3, '柠檬水',       '清爽解腻',                   5.00,  200, 0, 1);
+INSERT INTO product (shop_id, category_id, name, description, image, price, stock, sales, status) VALUES
+  (1, 1, '蛋炒饭',       '粒粒分明，鸡蛋香浓郁',       'https://placehold.co/300x300/fff3e0/d2691e?text=Egg+Fried+Rice',  12.00, 100, 0, 1),
+  (1, 1, '牛肉面',       '大块牛肉，汤浓味美',         'https://placehold.co/300x300/fff3e0/d2691e?text=Beef+Noodles',   15.00, 80,  0, 1),
+  (1, 2, '青椒肉丝',     '家常下饭小炒',               'https://placehold.co/300x300/fdecea/c62828?text=Pepper+Pork',    16.00, 60,  0, 1),
+  (1, 2, '番茄炒蛋',     '酸甜可口，老少皆宜',         'https://placehold.co/300x300/fdecea/c62828?text=Tomato+Eggs',    13.00, 70,  0, 1),
+  (1, 3, '柠檬水',       '清爽解腻',                   'https://placehold.co/300x300/e3f2fd/1565c0?text=Lemonade',       5.00,  200, 0, 1);
 
 -- AI 演示数据：覆盖意图解析的口味/品类词（饭/面/粉/汤粥/沙拉/炸物、清淡/酸甜/香辣/软糯/酥脆），
 -- sales 非 0 便于推荐排序；仅新增，不改动上方既有数据。
-INSERT INTO product (shop_id, category_id, name, description, price, stock, sales, status) VALUES
+INSERT INTO product (shop_id, category_id, name, description, image, price, stock, sales, status) VALUES
   -- 主食
-  (1, 1, '香菇滑鸡饭',     '香菇滑鸡，米饭松软，咸鲜入味',       14.00, 90,  320, 1),
-  (1, 1, '番茄牛肉面',     '番茄汤底，牛肉软烂，酸香开胃',       16.00, 70,  260, 1),
-  (1, 1, '老北京炸酱面',   '酱香浓郁，面条劲道，咸香适口',       13.00, 80,  180, 1),
-  (1, 1, '牛肉米粉',       '汤浓粉滑，牛肉软烂，咸鲜暖胃',       14.00, 85,  230, 1),
+  (1, 1, '香菇滑鸡饭',     '香菇滑鸡，米饭松软，咸鲜入味',        'https://placehold.co/300x300/fff3e0/d2691e?text=Mushroom+Chicken',  14.00, 90,  320, 1),
+  (1, 1, '番茄牛肉面',     '番茄汤底，牛肉软烂，酸香开胃',        'https://placehold.co/300x300/fff3e0/d2691e?text=Tomato+Beef+Noodle', 16.00, 70,  260, 1),
+  (1, 1, '老北京炸酱面',   '酱香浓郁，面条劲道，咸香适口',        'https://placehold.co/300x300/fff3e0/d2691e?text=Zha+Jiang+Mian',    13.00, 80,  180, 1),
+  (1, 1, '牛肉米粉',       '汤浓粉滑，牛肉软烂，咸鲜暖胃',        'https://placehold.co/300x300/fff3e0/d2691e?text=Beef+Rice+Noodle',  14.00, 85,  230, 1),
   -- 小炒
-  (1, 2, '麻婆豆腐',       '麻辣鲜香，豆腐软嫩，下饭神器',       12.00, 100, 400, 1),
-  (1, 2, '宫保鸡丁',       '酸甜微辣，花生香脆，鸡肉滑嫩',       18.00, 60,  350, 1),
-  (1, 2, '清炒时蔬',       '清淡少油，时令青菜，健康低脂',       9.00,  120, 210, 1),
-  (1, 2, '糖醋里脊',       '外皮酥脆，酸甜可口，肉质软嫩',       22.00, 50,  300, 1),
+  (1, 2, '麻婆豆腐',       '麻辣鲜香，豆腐软嫩，下饭神器',        'https://placehold.co/300x300/fdecea/c62828?text=Mapo+Tofu',         12.00, 100, 400, 1),
+  (1, 2, '宫保鸡丁',       '酸甜微辣，花生香脆，鸡肉滑嫩',        'https://placehold.co/300x300/fdecea/c62828?text=Kung+Pao+Chicken',  18.00, 60,  350, 1),
+  (1, 2, '清炒时蔬',       '清淡少油，时令青菜，健康低脂',        'https://placehold.co/300x300/fdecea/c62828?text=Stir-fried+Veg',    9.00,  120, 210, 1),
+  (1, 2, '糖醋里脊',       '外皮酥脆，酸甜可口，肉质软嫩',        'https://placehold.co/300x300/fdecea/c62828?text=Sweet+Sour+Pork',   22.00, 50,  300, 1),
   -- 饮品
-  (1, 3, '燕麦牛奶',       '燕麦醇香，口感丝滑，健康轻负担',     8.00,  150, 150, 1),
-  (1, 3, '鲜榨橙汁',       '现榨橙汁，酸甜清爽，维C满满',        10.00, 140, 140, 1),
+  (1, 3, '燕麦牛奶',       '燕麦醇香，口感丝滑，健康轻负担',      'https://placehold.co/300x300/e3f2fd/1565c0?text=Oat+Milk',          8.00,  150, 150, 1),
+  (1, 3, '鲜榨橙汁',       '现榨橙汁，酸甜清爽，维C满满',         'https://placehold.co/300x300/e3f2fd/1565c0?text=Orange+Juice',      10.00, 140, 140, 1),
   -- 汤粥
-  (1, 4, '皮蛋瘦肉粥',     '绵密软糯，咸鲜适口，暖胃养人',       7.00,  160, 260, 1),
-  (1, 4, '番茄蛋花汤',     '酸甜开胃，蛋花滑嫩，清淡爽口',       6.00,  180, 190, 1),
+  (1, 4, '皮蛋瘦肉粥',     '绵密软糯，咸鲜适口，暖胃养人',        'https://placehold.co/300x300/e8f5e9/2e7d32?text=Century+Egg+Congee', 7.00,  160, 260, 1),
+  (1, 4, '番茄蛋花汤',     '酸甜开胃，蛋花滑嫩，清淡爽口',        'https://placehold.co/300x300/e8f5e9/2e7d32?text=Tomato+Egg+Soup',   6.00,  180, 190, 1),
   -- 沙拉轻食
-  (1, 5, '鸡胸肉沙拉',     '低脂鸡胸，新鲜蔬菜，减脂轻食',       16.00, 60,  170, 1),
-  (1, 5, '牛油果藜麦沙拉', '牛油果绵软，藜麦饱腹，健康轻食',     19.00, 40,  90,  1),
+  (1, 5, '鸡胸肉沙拉',     '低脂鸡胸，新鲜蔬菜，减脂轻食',        'https://placehold.co/300x300/f1f8e9/558b2f?text=Chicken+Salad',     16.00, 60,  170, 1),
+  (1, 5, '牛油果藜麦沙拉', '牛油果绵软，藜麦饱腹，健康轻食',      'https://placehold.co/300x300/f1f8e9/558b2f?text=Avocado+Quinoa',    19.00, 40,  90,  1),
   -- 小吃炸物
-  (1, 6, '香辣鸡排',       '外皮酥脆，香辣过瘾，现炸现卖',       12.00, 90,  380, 1),
-  (1, 6, '脆皮炸鸡块',     '金黄酥脆，外酥里嫩，趁热最香',       15.00, 80,  320, 1),
-  (1, 6, '薯条',           '外脆内软，咸香可口，现炸现卖',       8.00,  200, 200, 1);
+  (1, 6, '香辣鸡排',       '外皮酥脆，香辣过瘾，现炸现卖',        'https://placehold.co/300x300/fffde7/f9a825?text=Spicy+Chicken',     12.00, 90,  380, 1),
+  (1, 6, '脆皮炸鸡块',     '金黄酥脆，外酥里嫩，趁热最香',        'https://placehold.co/300x300/fffde7/f9a825?text=Crispy+Nuggets',    15.00, 80,  320, 1),
+  (1, 6, '薯条',           '外脆内软，咸香可口，现炸现卖',        'https://placehold.co/300x300/fffde7/f9a825?text=French+Fries',      8.00,  200, 200, 1);

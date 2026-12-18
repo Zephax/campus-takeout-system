@@ -5,7 +5,7 @@
         <div class="logo">外</div>
         <div class="brand-text">
           <h2>校园外卖点餐系统</h2>
-          <p>学生端 · 点餐 / 购物车 / 订单</p>
+          <p>学生点餐 · 商家入驻</p>
         </div>
       </div>
 
@@ -33,6 +33,7 @@
       </el-form>
 
       <p class="tip">演示模式使用浏览器本地假数据，可完整体验点餐、下单与模拟支付</p>
+      <p class="tip">还没有账号？<router-link to="/register" style="color: #409eff; text-decoration: none">立即注册</router-link></p>
     </el-card>
   </div>
 </template>

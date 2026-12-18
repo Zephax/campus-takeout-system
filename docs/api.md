@@ -33,8 +33,55 @@
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | POST | /api/auth/register | 学生注册 |
+| POST | /api/auth/register/merchant | 商家注册 |
 | POST | /api/auth/login | 登录并返回令牌 |
 | GET | /api/auth/info | 获取当前登录用户 |
+
+#### POST /api/auth/register/merchant
+
+商家注册：角色由后端固定为 `MERCHANT`（请求体不接受 `role` 字段），密码仅存 BCrypt 密文；注册成功后自动创建一条 `audit_status=PENDING` 的 `merchant` 记录，需管理员调用 `/api/admin/merchants/{id}/audit` 审核通过后方可正常营业。学生注册接口 `/api/auth/register` 保持不变。
+
+请求字段与校验规则：
+
+| 字段 | 类型 | 必填 | 校验规则 |
+|------|------|------|----------|
+| username | string | 是 | 3-50 字符，且用户名唯一 |
+| password | string | 是 | 6-32 字符 |
+| nickname | string | 否 | 最长 50 字符，为空时回填为 username |
+| phone | string | 否 | 可为空；非空时必须为 11 位手机号（`^1\d{10}$`），为空时回填为 contactPhone |
+| merchantName | string | 是 | 最长 100 字符 |
+| contactPhone | string | 是 | 11 位手机号（`^1\d{10}$`） |
+
+请求示例：
+
+```json
+{
+  "username": "shop_zhang",
+  "password": "123456",
+  "nickname": "张老板",
+  "phone": "",
+  "merchantName": "一食堂·张记炒饭",
+  "contactPhone": "13800000000"
+}
+```
+
+响应示例（复用 `UserInfo` 结构）：
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "id": 3,
+    "username": "shop_zhang",
+    "nickname": "张老板",
+    "phone": "13800000000",
+    "role": "MERCHANT"
+  }
+}
+```
+
+失败场景（`code=400`）：用户名已存在、`merchantName`/`contactPhone` 缺失、`contactPhone` 非 11 位等。
 
 ### 店铺
 
@@ -82,6 +129,47 @@
 | POST | /api/merchant/orders/{id}/reject | 拒单 |
 | POST | /api/merchant/orders/{id}/prepare | 开始制作 |
 | POST | /api/merchant/orders/{id}/complete | 完成订单 |
+
+### 管理端（仅 ADMIN 角色）
+
+登录后需携带 JWT；非 ADMIN 角色访问返回 `code=403`。列表接口返回 MyBatis-Plus `Page` 结构（`records` / `total` / `current` / `size` / `pages`），单页上限 50。
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /api/admin/users | 用户分页查询，参数 `keyword`（账号/昵称/手机号）、`role`、`status`、`page`、`size` |
+| PUT | /api/admin/users/{id}/status | 启用/停用账号，body `{ "status": 1 }`；管理员账号不允许停用 |
+| GET | /api/admin/merchants | 商家分页查询，参数 `keyword`（商家/店铺/电话）、`auditStatus`、`page`、`size` |
+| PUT | /api/admin/merchants/{id}/audit | 入驻审核，body `{ "auditStatus": "APPROVED" \| "REJECTED", "rejectReason": "..." }`；驳回时 `rejectReason` 必填并同步关店，通过时清空 `rejectReason` |
+| PUT | /api/admin/merchants/{id}/shop-status | 营业状态控制，body `{ "businessStatus": "CLOSED" }`；仅已通过审核且已创建店铺的商家可操作 |
+| GET | /api/admin/logs | 操作日志分页查询，参数 `action`（USER_STATUS/AUDIT_MERCHANT/SHOP_STATUS）、`page`、`size`，按 id 倒序 |
+
+商家审核接口规则：
+
+- `auditStatus` 仅允许 `APPROVED` / `REJECTED`；与当前状态相同时返回 `code=400`「商家已处于该审核状态」。
+- 驳回（`REJECTED`）时 `rejectReason` 去空格后必须非空，否则返回 `code=400`「驳回时必须填写驳回原因」；最长 200 字。
+- 通过（`APPROVED`）时忽略并清空 `rejectReason`。
+- 驳回时该商家所有店铺的 `business_status` 置为 `CLOSED`。
+- 写接口均为「读取旧值 → 条件 UPDATE」防并发，条件列被并发修改时返回 `code=400`「状态已变更，请刷新后重试」。
+
+操作日志接口 `GET /api/admin/logs`：返回 `Page<AdminOperationLog>`，字段含 `id`、`operatorId`（操作人）、`action`、`targetType`、`targetId`、`detail`（如「驳回：原因」）、`createTime`；三个写接口成功后异步不阻断地写入日志。
+
+商家列表项结构（关联账号与店铺由后端补齐）：
+
+```json
+{
+  "id": 1,
+  "userId": 3,
+  "username": "merchant1",
+  "merchantName": "校园美食商家",
+  "contactPhone": "13800000002",
+  "auditStatus": "APPROVED",
+  "rejectReason": null,
+  "shopId": 1,
+  "shopName": "一食堂·家常菜",
+  "businessStatus": "OPEN",
+  "createTime": "2026-12-11T10:00:00"
+}
+```
 
 ### AI
 

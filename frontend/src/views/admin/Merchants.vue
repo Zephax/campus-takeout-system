@@ -47,9 +47,18 @@
         <el-table-column prop="contactPhone" label="联系电话" width="140">
           <template #default="{ row }">{{ row.contactPhone || '-' }}</template>
         </el-table-column>
-        <el-table-column label="审核状态" width="100" align="center">
+        <el-table-column label="审核状态" width="110" align="center">
           <template #default="{ row }">
-            <el-tag size="small" :type="auditStatusOf(row.auditStatus).type">
+            <el-tooltip
+              v-if="row.auditStatus === 'REJECTED' && row.rejectReason"
+              :content="`驳回原因：${row.rejectReason}`"
+              placement="top"
+            >
+              <el-tag size="small" :type="auditStatusOf(row.auditStatus).type">
+                {{ auditStatusOf(row.auditStatus).text }}
+              </el-tag>
+            </el-tooltip>
+            <el-tag v-else size="small" :type="auditStatusOf(row.auditStatus).type">
               {{ auditStatusOf(row.auditStatus).text }}
             </el-tag>
           </template>
@@ -171,20 +180,43 @@ function replaceMerchant(updated) {
 
 async function handleAudit(row, auditStatus) {
   const approved = auditStatus === 'APPROVED'
-  try {
-    await ElMessageBox.confirm(
-      approved
-        ? `通过后「${row.merchantName}」即可上架店铺接单，确认审核通过吗？`
-        : `驳回后「${row.merchantName}」无法营业，需商家重新提交资料，确认驳回吗？`,
-      approved ? '审核通过' : '审核驳回',
-      { type: 'warning', confirmButtonText: approved ? '通过' : '驳回', cancelButtonText: '取消' }
-    )
-  } catch (error) {
-    return
+  let rejectReason = ''
+  if (approved) {
+    try {
+      await ElMessageBox.confirm(
+        `通过后「${row.merchantName}」即可上架店铺接单，确认审核通过吗？`,
+        '审核通过',
+        { type: 'warning', confirmButtonText: '通过', cancelButtonText: '取消' }
+      )
+    } catch (error) {
+      return
+    }
+  } else {
+    try {
+      const { value } = await ElMessageBox.prompt(
+        `驳回后「${row.merchantName}」无法营业，需商家重新提交资料，请填写驳回原因：`,
+        '审核驳回',
+        {
+          type: 'warning',
+          confirmButtonText: '驳回',
+          cancelButtonText: '取消',
+          inputType: 'textarea',
+          inputPlaceholder: '证照信息不完整，请补充后重新提交',
+          inputValidator: (val) => {
+            if (!val || !String(val).trim()) return '驳回原因不能为空'
+            if (String(val).trim().length > 200) return '驳回原因最长 200 字'
+            return true
+          }
+        }
+      )
+      rejectReason = String(value || '').trim()
+    } catch (error) {
+      return
+    }
   }
   actingId.value = row.id
   try {
-    const updated = await auditAdminMerchant(row.id, auditStatus)
+    const updated = await auditAdminMerchant(row.id, auditStatus, rejectReason)
     replaceMerchant(updated)
     ElMessage.success(approved ? '已通过审核' : '已驳回')
   } catch (error) {

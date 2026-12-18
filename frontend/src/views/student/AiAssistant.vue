@@ -5,7 +5,24 @@
         <h2>AI 点餐助手</h2>
         <p class="sub">告诉我预算、口味和想吃的类型，我帮你从在售菜品里挑</p>
       </div>
-      <el-button link type="primary" @click="resetChat">重新开始</el-button>
+      <div class="head-right">
+        <el-select
+          v-model="shopId"
+          size="small"
+          clearable
+          placeholder="全部营业店铺"
+          class="shop-select"
+          @change="resetChat"
+        >
+          <el-option
+            v-for="shop in shopOptions"
+            :key="shop.id"
+            :label="shop.shopName"
+            :value="shop.id"
+          />
+        </el-select>
+        <el-button link type="primary" @click="resetChat">重新开始</el-button>
+      </div>
     </div>
 
     <el-alert v-if="hint" class="hint" :title="hint" type="warning" :closable="false" show-icon />
@@ -109,6 +126,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { chat, chatStream, listAiSessions, getSessionMessages } from '@/api/ai'
+import { getShopList } from '@/api/shop'
 import { addCartItem } from '@/api/cart'
 import { apiStatus } from '@/api/mock'
 import { isDemoMode } from '@/utils/demo'
@@ -124,6 +142,8 @@ const addingId = ref(0)
 const scrollRef = ref(null)
 const sessionId = ref(genSessionId())
 const llmAvailable = ref(null)
+const shopOptions = ref([])
+const shopId = ref(null)
 
 function genSessionId() {
   return crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`
@@ -209,7 +229,7 @@ async function send(preset) {
   // 演示模式：不发真实请求，直接走非流式链路（withFallback 自动落 mock）
   if (isDemoMode()) {
     try {
-      const result = await chat({ message: content, sessionId: sessionId.value })
+      const result = await chat({ message: content, sessionId: sessionId.value, shopId: shopId.value || undefined })
       const demoMessage = { role: 'assistant', text: '', products: [] }
       finishAssistant(demoMessage, result)
       messages.value.push(demoMessage)
@@ -231,7 +251,7 @@ async function send(preset) {
 
   try {
     await chatStream(
-      { message: content, sessionId: sessionId.value },
+      { message: content, sessionId: sessionId.value, shopId: shopId.value || undefined },
       {
         onDelta(text) {
           assistant.text += text
@@ -249,7 +269,7 @@ async function send(preset) {
     if (error?.status === 401) return
     // 流式不可用（后端未重启/网络异常）：回退原非流式接口，保留 mock 降级
     try {
-      const result = await chat({ message: content, sessionId: sessionId.value })
+      const result = await chat({ message: content, sessionId: sessionId.value, shopId: shopId.value || undefined })
       const fallbackMessage = { role: 'assistant', text: '', products: [] }
       finishAssistant(fallbackMessage, result)
       messages.value.push(fallbackMessage)
@@ -319,6 +339,20 @@ async function restoreLastSession() {
 }
 
 onMounted(restoreLastSession)
+
+/** 加载营业中的店铺列表，供「店铺范围」下拉选择 */
+async function loadShopOptions() {
+  if (isDemoMode()) return
+  try {
+    const page = await getShopList({ current: 1, size: 50 })
+    const records = page?.records || []
+    shopOptions.value = records.filter((shop) => shop.businessStatus === 'OPEN')
+  } catch (error) {
+    // 店铺列表加载失败不影响聊天，下拉保持空（全部店铺模式）
+  }
+}
+
+onMounted(loadShopOptions)
 </script>
 
 <style scoped>
@@ -331,6 +365,14 @@ onMounted(restoreLastSession)
 .page-head h2 {
   margin: 0 0 6px;
   font-size: 22px;
+}
+.head-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.shop-select {
+  width: 190px;
 }
 .sub {
   margin: 0;

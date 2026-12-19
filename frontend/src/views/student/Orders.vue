@@ -91,6 +91,14 @@
                   确认完成
                 </el-button>
                 <el-button v-if="!order.reviewed" size="small" @click="openReview(order)">评价</el-button>
+                <el-button
+                  v-if="!order.reviewed"
+                  size="small"
+                  :loading="quickReviewing === order.id"
+                  @click="handleQuickReview(order)"
+                >
+                  一键好评
+                </el-button>
                 <el-tag v-else size="small" type="success" effect="plain" class="done-tag">已评价</el-tag>
               </template>
             </div>
@@ -182,6 +190,14 @@
             确认完成
           </el-button>
           <el-button v-if="!currentOrder.reviewed" class="wide" @click="openReview(currentOrder)">评价</el-button>
+          <el-button
+            v-if="!currentOrder.reviewed"
+            class="wide"
+            :loading="quickReviewing === currentOrder.id"
+            @click="handleQuickReview(currentOrder)"
+          >
+            一键好评
+          </el-button>
           <el-tag v-else type="success" effect="plain" class="done-tag">已评价</el-tag>
         </div>
       </template>
@@ -260,6 +276,7 @@ const orders = ref([])
 const loading = ref(true)
 const paying = ref(0)
 const confirming = ref(0)
+const quickReviewing = ref(0)
 const detailVisible = ref(false)
 const currentOrder = ref(null)
 const reviewVisible = ref(false)
@@ -438,11 +455,37 @@ function openReview(order) {
   reviewOrderTarget.value = order
   const ratings = {}
   order.items.forEach((item) => {
-    ratings[item.productId] = 5
+    ratings[item.productId] = 0
   })
   reviewForm.ratings = ratings
   reviewForm.content = ''
   reviewVisible.value = true
+}
+
+/** 一键好评：不打开弹窗，直接为本单所有菜品提交 5 星（不填文字） */
+async function handleQuickReview(order) {
+  if (!order || order.orderStatus !== 'COMPLETED' || order.reviewed) return
+  if (!order.items?.length) return
+  try {
+    await ElMessageBox.confirm('将为本单所有菜品提交 5 星好评，确定吗？', '一键好评', {
+      type: 'success',
+      confirmButtonText: '提交好评',
+      cancelButtonText: '取消'
+    })
+  } catch (error) {
+    return
+  }
+  quickReviewing.value = order.id
+  try {
+    const items = order.items.map((item) => ({ productId: item.productId, rating: 5 }))
+    const updated = await reviewOrder(order.id, { content: '', items })
+    replaceOrder(updated)
+    ElMessage.success('已提交好评，感谢你的反馈')
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  } finally {
+    quickReviewing.value = 0
+  }
 }
 
 function fillAllFive() {

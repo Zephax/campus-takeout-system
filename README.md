@@ -17,12 +17,14 @@
 
 | 端 | 功能 | 数据来源 |
 |---|---|---|
-| 学生端 | 注册登录、店铺列表与搜索、店铺详情与分类菜单、购物车增删改、下单、模拟支付、订单列表/详情/取消、AI 点餐助手 | 真实后端接口 |
-| 商家端 | 经营看板（销售趋势、热销菜品、经营概览）、菜品管理、订单管理 | 看板走真实接口；菜品/订单管理为前端降级数据 |
-| 管理端 | 用户管理、商家审核、营业状态控制 | 真实后端接口；降级层保留 |
-| AI | 对话点餐、智能推荐、菜品文案生成 | 规则引擎；配置 `AI_API_KEY` 后叠加 LLM 润色 |
+| 学生端 | 注册登录、店铺列表与搜索、店铺详情与分类菜单、购物车增删改、下单、模拟支付、订单列表/详情/取消、AI 点餐助手（对话/推荐/会话恢复） | 真实后端接口 |
+| 商家端 | 开店创建（菜单模板）、营业状态与配送/自取设置、经营看板（销售趋势、热销菜品、概览）、菜品管理（增删改、上下架、辣度、图片、AI 文案）、订单管理（接单/拒单/制作/完成） | 真实后端接口；降级层保留 |
+| 管理端 | 用户管理（查询、启用/停用）、商家审核与营业状态控制、操作日志 | 真实后端接口；降级层保留 |
+| AI | 对话点餐（含 SSE 流式）、智能推荐（跨店、评分加权）、菜品文案生成、会话持久化 | 规则引擎；配置 `AI_API_KEY` 后叠加 LLM 润色 |
 
-前端所有 API 封装统一经过 `withFallback(真实请求, 本地假数据)` 降级层，后端接口不可用时页面仍可演示，页面顶部会显示降级提示条。
+前端所有 API 封装统一经过 `withFallback(真实请求, 本地假数据)` 降级层，后端接口不可用时页面仍可演示，页面顶部会显示降级提示条；登录页还提供「使用演示数据进入（无需后端）」入口，学生端、商家端、管理端均已接入真实接口。
+
+**界面风格**：前端采用暖色外卖风（主色橙 `#ff7a00`、品牌黄 `#ffc300`），登录/注册页为美食海报启动页；侧边栏为白底暖色激活态（固定宽度、平铺单层菜单）。站名统一收敛在 `frontend/src/utils/constants.js` 的 `SITE_NAME`，改一处即可全站改名。
 
 ## 目录结构
 
@@ -35,12 +37,12 @@ campus-takeout-system/
 │       ├── layouts/              # BasicLayout（侧边栏 + 顶栏骨架）
 │       ├── router/               # 路由与登录守卫
 │       ├── stores/               # Pinia（用户 token / 用户信息）
-│       ├── utils/                # request.js（Axios）、format.js、demo.js
+│       ├── utils/                # request.js（Axios）、format.js、demo.js、constants.js、image.js
 │       └── views/
 │           ├── student/          # Home · ShopDetail · Cart · Orders · AiAssistant
 │           ├── merchant/         # Home（看板）· Products · Orders
 │           ├── admin/            # Users · Merchants
-│           └── common/           # Login
+│           └── common/           # Login · Register
 ├── backend/                      # Spring Boot 后端工程
 │   └── src/main/
 │       ├── java/com/campus/takeout/
@@ -49,13 +51,15 @@ campus-takeout-system/
 │       │   ├── security/         # JwtUtil · AuthInterceptor · WebSecurityConfig
 │       │   ├── controller/       # HealthController
 │       │   ├── user/  shop/  category/  product/  cart/  order/  payment/  ai/  statistics/
-│       │   ├── merchant/         # 商家主体实体与 Mapper
-│       │   └── admin/            # 管理端接口（用户管理 / 商家审核）
+│       │   ├── merchant/         # 商家主体、开店创建与菜单模板、店铺状态、菜品管理
+│       │   ├── seed/             # 默认店铺种子数据
+│       │   └── admin/            # 管理端接口（用户管理 / 商家审核 / 操作日志）
 │       └── resources/
 │           ├── application.yml           # 通用配置（不含真实密码）
 │           └── application-local.yml.example  # 本机配置模板
 ├── docs/
 │   ├── database.sql              # 建表 + 演示数据
+│   ├── migrations/               # 增量 SQL（订单号、商家订单、AI 会话 meta、评分等）
 │   ├── api.md                    # 接口规范
 │   ├── git-workflow.md           # 分支与协作规范
 │   └── onboarding.md             # 新人接入清单
@@ -77,6 +81,8 @@ mysql -uroot -p --default-character-set=utf8mb4 < docs/database.sql
 # Windows PowerShell 不支持 < 重定向，可改用：
 mysql -uroot -p --default-character-set=utf8mb4 -e "source docs/database.sql"
 ```
+
+> 若本机已有旧版本数据库，按 `docs/migrations/` 下的增量脚本顺序补执行即可。
 
 ### 2. 配置并启动后端（端口 8080，统一前缀 `/api`）
 
@@ -116,6 +122,9 @@ npm run dev
 - 不带 token 访问 `/api/shops` → **HTTP 401**（鉴权生效）
 - 用 `student1 / 123456` 登录 → 店铺列表出现「一食堂·家常菜」
 - 加入购物车 → 结算（商品金额 + 配送费 = 应付金额）→ 提交订单 → 模拟支付 → 订单变为「待接单」
+- 用 `merchant1 / 123456` 登录 → 订单管理可接单 / 拒单 / 制作 / 完成，商家首页看板有图表
+- 用 `admin / 123456` 登录 → 可查看用户列表、审核商家、切换商家营业状态
+- 学生端 AI 点餐助手输入「20 元以内、不要辣、想吃米饭」→ 返回真实在售菜品推荐
 
 ## 演示账号
 
@@ -125,7 +134,7 @@ npm run dev
 | student1 | 123456 | 学生 |
 | merchant1 | 123456 | 商家 |
 
-密码在 `docs/database.sql` 中已写入 `123456` 对应的有效 BCrypt 哈希，导入后可直接登录。若自行改过库，请用 `POST /api/auth/register` 重新注册。
+密码在 `docs/database.sql` 中已写入 `123456` 对应的有效 BCrypt 哈希，导入后可直接登录。若自行改过库，请用 `POST /api/auth/register` 重新注册。登录页提供演示账号快捷填充按钮，也可直接点「使用演示数据进入（无需后端）」走本地假数据演示。
 
 ## AI 配置（可选）
 
@@ -162,7 +171,7 @@ AI 相关配置全部通过环境变量注入，仓库内不含任何密钥：
 - `develop`：日常集成分支，可通过 PR 合并
 - `feature/*`：成员各自的功能分支
 
-当前所有功能已合入 `main`（含后端 user/shop/cart/order/payment/ai/statistics 与前端学生端、商家端、管理端页面）。
+最新开发成果集中在 `develop` 分支（三端页面、暖色 UI 改版、商家端菜品/订单/开店、AI 会话与跨店推荐等），待通过 PR 合并回 `main`。
 
 ## 团队分工
 
@@ -171,14 +180,16 @@ AI 相关配置全部通过环境变量注入，仓库内不含任何密钥：
 | A | feature/user-auth | 后端 common / config / security / user / shop，公共规范与集成 |
 | B | feature/cart-order | 后端 category / product / cart / order / payment |
 | C | feature/student-ui | 前端学生端页面 |
-| D | feature/student-ui（与 C 同一分支提交） | 前端商家端 / 管理员端页面、ECharts 图表接入 |
+| D | feature/merchant-product · feature/merchant-order · feature/admin-console | 前端商家端 / 管理员端页面、ECharts 图表接入 |
 | E | feature/ai-statistics | 后端 ai / statistics 模块 |
 
 ## 已知限制
 
-- 管理端已接入 `/api/admin/**` 真实接口（用户管理 / 商家审核 / 营业状态）；商家端「菜品管理 / 订单管理」仍缺少对应后端接口，页面以降级数据呈现
+- 学生端暂未提供「订单完成确认」接口与按钮，订单被商家标记完成后直接保持 `COMPLETED`；评价功能未开放（数据库 `review` 表与 AI 推荐评分聚合已预留演示数据）
+- 商家端仅支持开店创建与营业状态切换，暂不支持编辑店铺基本资料（名称 / 简介 / 地址 / 配送费等）
+- AI 接口仅做输入长度校验（`@Size`），暂未做调用频率限制
+- 自动化测试目前覆盖 AI 模块（`backend/src/test` 下 7 个测试类），订单 / 支付 / 鉴权 / 购物车暂无自动化测试
 - 前端主包体积约 1.2 MB（gzip 约 400 kB），尚未做路由级 `manualChunks` 拆分
-- 订单状态推进（接单 / 拒单 / 制作 / 完成）目前只在数据库与 `OrderStatus` 枚举中定义，缺少商家侧接口
 
 ## 常见问题
 

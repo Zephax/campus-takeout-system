@@ -3,7 +3,7 @@
     <el-aside width="220px" class="aside">
       <div class="side-inner">
         <div class="brand">
-          <div class="brand-logo">{{ logoMark }}</div>
+          <img class="brand-logo" :src="logoImg" alt="福享送" />
           <div class="brand-text">
             <span class="brand-name">{{ SITE_NAME }}</span>
             <span class="brand-en">{{ SITE_EN }}</span>
@@ -65,6 +65,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { MENU_BY_ROLE, ROLE_META, SITE_EN, SITE_NAME, SITE_TITLE } from '@/utils/constants'
 import { isDemoMode } from '@/utils/demo'
+import logoImg from '@/assets/logo.png'
 
 const route = useRoute()
 const router = useRouter()
@@ -73,7 +74,6 @@ const userStore = useUserStore()
 const activeMenu = computed(() => route.path)
 const roleMeta = computed(() => ROLE_META[userStore.role] || null)
 const menuItems = computed(() => MENU_BY_ROLE[userStore.role] || [])
-const logoMark = computed(() => SITE_NAME.slice(0, 1))
 const avatarText = computed(() => (userStore.userInfo?.nickname || '未').slice(0, 1))
 const demoMode = computed(() => isDemoMode())
 
@@ -116,13 +116,7 @@ function handleLogout() {
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: var(--grad-brand);
-  color: #fff;
-  font-size: 20px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  object-fit: cover;
   flex-shrink: 0;
   box-shadow: 0 4px 12px rgba(255, 138, 0, 0.35);
 }

@@ -6,7 +6,7 @@
     <section class="poster-panel">
       <div class="poster-inner">
         <div class="brand-top">
-          <div class="logo">{{ SITE_NAME.slice(0, 1) }}</div>
+          <img class="logo" :src="logoImg" alt="logo" />
           <div class="brand-text">
             <h2>{{ SITE_NAME }}</h2>
             <p class="brand-en">{{ SITE_EN }}</p>
@@ -69,7 +69,7 @@
 
         <div class="poster-foot">
           <h1 class="slogan">校园点餐 · <span class="hl">一端搞定</span></h1>
-          <p class="slogan-sub">学生点餐 · 商家入驻 · 平台管理，三端协同的校园外卖系统</p>
+          <p class="slogan-sub">学生点餐 · 商家入驻 · 平台管理，三端协同的校园点餐系统</p>
           <div class="foot-row">
             <div class="features">
               <span class="chip">三端协同</span>
@@ -145,6 +145,7 @@ import { useUserStore } from '@/stores/user'
 import { login } from '@/api/auth'
 import { setDemoMode } from '@/utils/demo'
 import { SITE_EN, SITE_NAME, SITE_TITLE } from '@/utils/constants'
+import logoImg from '@/assets/logo.png'
 import heroFood from '@/assets/login/hero-food.jpg'
 import dishRice from '@/assets/login/dish-rice.jpg'
 import dishDrink from '@/assets/login/dish-drink.jpg'
@@ -278,13 +279,8 @@ function handleDemo() {
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: var(--grad-brand);
-  color: #fff;
-  font-size: 21px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  object-fit: cover;
+  flex-shrink: 0;
   box-shadow: 0 6px 16px rgba(255, 138, 0, 0.35);
 }
 .brand-text h2 {

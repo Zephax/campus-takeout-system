@@ -112,6 +112,8 @@
 | `stock` | Integer | 库存 |
 | `sales` | Integer | 累计销量 |
 | `status` | Integer | 状态：1 上架 0 下架 |
+| `avgRating` | Double | 平均评分（review 表按菜品聚合，仅学生端列表/详情返回，无评价时为空） |
+| `reviewCount` | Long | 评价条数（同上，无评价时为空） |
 
 > 新增/修改菜品时传入 `spicyLevel`；不传默认 0（不辣），后端会校验取值仅在 0-3 之间。
 
@@ -133,6 +135,8 @@
 | GET | /api/orders/{id} | 订单详情 |
 | POST | /api/orders/{id}/cancel | 取消待支付订单 |
 | POST | /api/orders/{id}/pay | 模拟支付 |
+| POST | /api/orders/{id}/confirm | 确认订单完成（仅已完成订单，幂等） |
+| POST | /api/orders/{id}/review | 提交订单评价（按菜品逐项评分，每单一次） |
 
 ### 商家
 
@@ -371,3 +375,5 @@ LLM 不可用或调用失败时直接 `done` 返回规则话术，不影响点�
 ## 订单状态
 
 `PENDING_PAYMENT` 待支付 → `PENDING_ACCEPT` 待接单 → `PREPARING` 制作中 → `COMPLETED` 已完成；另有 `CANCELLED` 已取消、`REJECTED` 商家拒单。
+
+学生确认完成与评价不改变状态机：商家完成后订单为 `COMPLETED`，学生可调用 `POST /api/orders/{id}/confirm` 写入确认时间（`confirmTime`），并调用 `POST /api/orders/{id}/review` 提交一次菜品级评价（`review` 表按 `product_id` 逐项写入，AI 推荐按菜品聚合平均分）。订单列表/详情返回 `confirmTime` 与 `reviewed` 字段。

@@ -3,6 +3,7 @@ package com.campus.takeout.order.controller;
 import com.campus.takeout.common.Result;
 import com.campus.takeout.order.dto.CreateOrderRequest;
 import com.campus.takeout.order.dto.OrderDetail;
+import com.campus.takeout.order.dto.ReviewRequest;
 import com.campus.takeout.order.service.OrderService;
 import com.campus.takeout.security.AuthInterceptor;
 import io.swagger.v3.oas.annotations.Operation;
@@ -65,5 +66,20 @@ public class OrderController {
     public Result<OrderDetail> pay(@RequestAttribute(AuthInterceptor.ATTR_USER_ID) Long userId,
                                    @PathVariable Long id) {
         return Result.ok(orderService.pay(userId, id));
+    }
+
+    @Operation(summary = "确认订单完成（仅已完成订单，幂等）")
+    @PostMapping("/{id}/confirm")
+    public Result<OrderDetail> confirm(@RequestAttribute(AuthInterceptor.ATTR_USER_ID) Long userId,
+                                       @PathVariable Long id) {
+        return Result.ok(orderService.confirm(userId, id));
+    }
+
+    @Operation(summary = "提交订单评价（按菜品逐项评分，每单一次）")
+    @PostMapping("/{id}/review")
+    public Result<OrderDetail> review(@RequestAttribute(AuthInterceptor.ATTR_USER_ID) Long userId,
+                                      @PathVariable Long id,
+                                      @Valid @RequestBody ReviewRequest request) {
+        return Result.ok(orderService.review(userId, id, request));
     }
 }

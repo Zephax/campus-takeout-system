@@ -80,6 +80,19 @@
                   模拟支付
                 </el-button>
               </template>
+              <template v-else-if="order.orderStatus === 'COMPLETED'">
+                <el-button
+                  v-if="!order.confirmTime"
+                  size="small"
+                  type="primary"
+                  :loading="confirming === order.id"
+                  @click="handleConfirm(order)"
+                >
+                  确认完成
+                </el-button>
+                <el-button v-if="!order.reviewed" size="small" @click="openReview(order)">评价</el-button>
+                <el-tag v-else size="small" type="success" effect="plain" class="done-tag">已评价</el-tag>
+              </template>
             </div>
           </div>
         </div>
@@ -107,6 +120,9 @@
           </el-descriptions-item>
           <el-descriptions-item v-if="currentOrder.address" label="配送地址">
             {{ currentOrder.address }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="currentOrder.confirmTime" label="确认完成时间">
+            {{ formatDateTime(currentOrder.confirmTime) }}
           </el-descriptions-item>
           <el-descriptions-item v-if="currentOrder.remark" label="备注">
             {{ currentOrder.remark }}
@@ -154,22 +170,75 @@
             模拟支付
           </el-button>
         </div>
+
+        <div v-if="currentOrder.orderStatus === 'COMPLETED'" class="detail-actions">
+          <el-button
+            v-if="!currentOrder.confirmTime"
+            class="wide"
+            type="primary"
+            :loading="confirming === currentOrder.id"
+            @click="handleConfirm(currentOrder)"
+          >
+            确认完成
+          </el-button>
+          <el-button v-if="!currentOrder.reviewed" class="wide" @click="openReview(currentOrder)">评价</el-button>
+          <el-tag v-else type="success" effect="plain" class="done-tag">已评价</el-tag>
+        </div>
       </template>
     </el-drawer>
+
+    <el-dialog v-model="reviewVisible" title="评价订单" width="520px" :close-on-click-modal="false">
+      <template v-if="reviewOrderTarget">
+        <div class="review-shop">
+          {{ reviewOrderTarget.shopName || '店铺' }} · 订单号 {{ reviewOrderTarget.orderNo }}
+        </div>
+
+        <div class="review-tip-row">
+          <span class="review-tip">为每个菜品打分</span>
+          <el-button link type="primary" size="small" @click="fillAllFive">全部好评</el-button>
+        </div>
+
+        <div class="review-items">
+          <div v-for="item in reviewOrderTarget.items" :key="item.id" class="review-item">
+            <span class="review-item-name">{{ item.productName }}</span>
+            <el-rate v-model="reviewForm.ratings[item.productId]" :max="5" show-score score-template="{value} 分" />
+          </div>
+        </div>
+
+        <div class="review-content">
+          <div class="review-tip">整单文字评价（选填）</div>
+          <el-input
+            v-model="reviewForm.content"
+            type="textarea"
+            :rows="3"
+            maxlength="500"
+            show-word-limit
+            placeholder="说说味道、分量或配送体验吧～"
+          />
+        </div>
+      </template>
+
+      <template #footer>
+        <el-button :disabled="reviewSubmitting" @click="reviewVisible = false">取消</el-button>
+        <el-button type="primary" :loading="reviewSubmitting" @click="submitReview">提交评价</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   cancelOrder,
+  confirmOrder,
   DELIVERY_TYPE_TEXT,
   getOrderDetail,
   getOrders,
   orderStatusOf,
-  payOrder
+  payOrder,
+  reviewOrder
 } from '@/api/order'
 import { apiStatus } from '@/api/mock'
 import { isDemoMode } from '@/utils/demo'
@@ -190,8 +259,13 @@ const statusTabs = [
 const orders = ref([])
 const loading = ref(true)
 const paying = ref(0)
+const confirming = ref(0)
 const detailVisible = ref(false)
 const currentOrder = ref(null)
+const reviewVisible = ref(false)
+const reviewSubmitting = ref(false)
+const reviewOrderTarget = ref(null)
+const reviewForm = reactive({ ratings: {}, content: '' })
 
 const SPICY_LEVELS = [
   { value: 0, label: '不辣', type: 'info' },
@@ -334,6 +408,73 @@ async function handleCancel(order) {
     ElMessage.success('订单已取消')
   } catch (error) {
     // 错误提示已由 request.js / mock 层给出
+  }
+}
+
+async function handleConfirm(order) {
+  try {
+    await ElMessageBox.confirm('确认已收到餐品并完成订单吗？', '确认完成', {
+      type: 'success',
+      confirmButtonText: '确认完成',
+      cancelButtonText: '再等等'
+    })
+  } catch (error) {
+    return
+  }
+  confirming.value = order.id
+  try {
+    const updated = await confirmOrder(order.id)
+    replaceOrder(updated)
+    ElMessage.success('已确认完成')
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  } finally {
+    confirming.value = 0
+  }
+}
+
+function openReview(order) {
+  if (!order || !order.items?.length) return
+  reviewOrderTarget.value = order
+  const ratings = {}
+  order.items.forEach((item) => {
+    ratings[item.productId] = 5
+  })
+  reviewForm.ratings = ratings
+  reviewForm.content = ''
+  reviewVisible.value = true
+}
+
+function fillAllFive() {
+  if (!reviewOrderTarget.value) return
+  const ratings = {}
+  reviewOrderTarget.value.items.forEach((item) => {
+    ratings[item.productId] = 5
+  })
+  reviewForm.ratings = ratings
+}
+
+async function submitReview() {
+  const target = reviewOrderTarget.value
+  if (!target) return
+  const items = (target.items || []).map((item) => ({
+    productId: item.productId,
+    rating: Number(reviewForm.ratings[item.productId] || 0)
+  }))
+  if (items.some((item) => item.rating < 1)) {
+    ElMessage.warning('请为每个菜品打分（1-5 星）')
+    return
+  }
+  reviewSubmitting.value = true
+  try {
+    const updated = await reviewOrder(target.id, { content: reviewForm.content, items })
+    replaceOrder(updated)
+    reviewVisible.value = false
+    ElMessage.success('评价成功，感谢你的反馈')
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  } finally {
+    reviewSubmitting.value = false
   }
 }
 
@@ -524,5 +665,55 @@ onMounted(loadOrders)
 }
 .wide {
   flex: 1;
+}
+.done-tag {
+  align-self: center;
+}
+.review-shop {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #fffbf5 0%, #fff3e3 100%);
+  border: 1px solid #ffe3c2;
+  color: var(--text-regular);
+  font-size: 13px;
+}
+.review-tip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.review-tip {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.review-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.review-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fffaf3;
+  border: 1px solid #ffecd2;
+}
+.review-item-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-content .review-tip {
+  display: block;
+  margin-bottom: 8px;
 }
 </style>

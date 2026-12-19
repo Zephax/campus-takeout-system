@@ -1,6 +1,7 @@
 package com.campus.takeout.product.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.campus.takeout.ai.mapper.AiReviewMapper;
 import com.campus.takeout.category.entity.Category;
 import com.campus.takeout.category.mapper.CategoryMapper;
 import com.campus.takeout.common.BusinessException;
@@ -17,7 +18,7 @@ import java.util.Map;
 
 /**
  * 菜品查询业务（学生端只读）。
- * 只返回 status=1 的在售菜品，下架菜品对端上不可见。
+ * 只返回 status=1 的在售菜品，下架菜品对端上不可见；同时附带 review 表聚合出的评分与评价数。
  */
 @Service
 public class ProductService {
@@ -25,11 +26,14 @@ public class ProductService {
     private final ProductMapper productMapper;
     private final CategoryMapper categoryMapper;
     private final ShopService shopService;
+    private final AiReviewMapper aiReviewMapper;
 
-    public ProductService(ProductMapper productMapper, CategoryMapper categoryMapper, ShopService shopService) {
+    public ProductService(ProductMapper productMapper, CategoryMapper categoryMapper, ShopService shopService,
+                          AiReviewMapper aiReviewMapper) {
         this.productMapper = productMapper;
         this.categoryMapper = categoryMapper;
         this.shopService = shopService;
+        this.aiReviewMapper = aiReviewMapper;
     }
 
     /**
@@ -51,6 +55,7 @@ public class ProductService {
                 .comparingInt((Product product) ->
                         categoryOrder.getOrDefault(product.getCategoryId(), Integer.MAX_VALUE))
                 .thenComparing(Product::getId));
+        attachRatings(products);
         return products;
     }
 
@@ -63,7 +68,29 @@ public class ProductService {
                 || !Integer.valueOf(Product.STATUS_ON_SHELF).equals(product.getStatus())) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
+        attachRatings(List.of(product));
         return product;
+    }
+
+    /**
+     * 批量填充菜品评分与评价数（来源 review 表按 product_id 聚合）；无评价时字段保持为空。
+     */
+    private void attachRatings(List<Product> products) {
+        if (products.isEmpty()) {
+            return;
+        }
+        List<Long> ids = products.stream().map(Product::getId).toList();
+        Map<Long, AiReviewMapper.RatingRow> ratingMap = new HashMap<>();
+        for (AiReviewMapper.RatingRow row : aiReviewMapper.selectProductRatingsByIds(ids)) {
+            ratingMap.put(row.productId(), row);
+        }
+        for (Product product : products) {
+            AiReviewMapper.RatingRow row = ratingMap.get(product.getId());
+            if (row != null) {
+                product.setAvgRating(row.avgRating());
+                product.setReviewCount(row.reviewCount());
+            }
+        }
     }
 
     /** 分类 id -> 排序下标，只统计启用分类 */

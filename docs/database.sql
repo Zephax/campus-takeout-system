@@ -151,6 +151,7 @@ CREATE TABLE IF NOT EXISTS orders (
   accept_time   DATETIME       DEFAULT NULL COMMENT '接单时间',
   prepare_time  DATETIME       DEFAULT NULL COMMENT '开始制作时间',
   finish_time   DATETIME       DEFAULT NULL COMMENT '完成时间',
+  confirm_time  DATETIME       DEFAULT NULL COMMENT '用户确认完成时间，空表示未确认',
   reject_reason VARCHAR(255)   DEFAULT NULL COMMENT '拒单原因',
   update_time   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),

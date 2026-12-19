@@ -78,7 +78,14 @@
                 </el-tag>
               </div>
               <div class="desc">{{ product.description || '暂无描述' }}</div>
-              <div class="sales">月售 {{ product.sales || 0 }} · 库存 {{ product.stock ?? 0 }}</div>
+              <div class="meta-line">
+                <span v-if="product.reviewCount" class="rating">
+                  <span class="star">★</span>
+                  <span class="rate-score mono">{{ Number(product.avgRating).toFixed(1) }}</span>
+                  <span class="rate-count">{{ product.reviewCount }} 条评价</span>
+                </span>
+                <span class="sales">月售 {{ product.sales || 0 }} · 库存 {{ product.stock ?? 0 }}</span>
+              </div>
             </div>
 
             <div class="buy">
@@ -133,6 +140,11 @@
           </el-tag>
         </div>
         <p class="dialog-desc">{{ currentProduct.description || '暂无描述' }}</p>
+        <p v-if="currentProduct.reviewCount" class="dialog-rating">
+          <span class="star">★</span>
+          <span class="rate-score mono">{{ Number(currentProduct.avgRating).toFixed(1) }}</span>
+          <span class="rate-count">{{ currentProduct.reviewCount }} 条评价</span>
+        </p>
         <p class="dialog-meta">
           月售 {{ currentProduct.sales || 0 }} · 库存 {{ currentProduct.stock ?? 0 }}
         </p>
@@ -466,6 +478,35 @@ onMounted(loadData)
 .sales {
   color: var(--brand-primary-strong);
   font-size: 12px;
+}
+.meta-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.rating,
+.dialog-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.star {
+  color: #ffb020;
+  font-size: 13px;
+  line-height: 1;
+}
+.rate-score {
+  color: var(--brand-primary);
+  font-weight: 700;
+  font-size: 13px;
+}
+.rate-count {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.dialog-rating {
+  margin: 2px 0 6px;
 }
 .buy {
   display: flex;

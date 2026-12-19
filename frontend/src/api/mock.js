@@ -140,22 +140,22 @@ const SHOPS = [
  * 演示数据额外附带 categoryName；真实接口下用 1-3 的种子分类名兜底，其余显示“分类 N”。
  */
 const PRODUCTS = [
-  { id: 1, shopId: 1, categoryId: 1, categoryName: '主食', name: '蛋炒饭', description: '粒粒分明，鸡蛋香浓郁', image: '', price: 12.0, stock: 100, sales: 320, status: 1, spicyLevel: 0 },
-  { id: 2, shopId: 1, categoryId: 1, categoryName: '主食', name: '牛肉面', description: '大块牛肉，汤浓味美', image: '', price: 15.0, stock: 80, sales: 210, status: 1, spicyLevel: 1 },
-  { id: 3, shopId: 1, categoryId: 2, categoryName: '小炒', name: '青椒肉丝', description: '家常下饭小炒，微辣', image: '', price: 16.0, stock: 60, sales: 180, status: 1, spicyLevel: 1 },
-  { id: 4, shopId: 1, categoryId: 2, categoryName: '小炒', name: '番茄炒蛋', description: '酸甜可口，老少皆宜', image: '', price: 13.0, stock: 70, sales: 260, status: 1, spicyLevel: 0 },
-  { id: 5, shopId: 1, categoryId: 3, categoryName: '饮品', name: '柠檬水', description: '清爽解腻，现泡柠檬', image: '', price: 5.0, stock: 200, sales: 400, status: 1, spicyLevel: 0 },
-  { id: 6, shopId: 2, categoryId: 4, categoryName: '香锅', name: '微辣香锅', description: '荤素自选，微辣不燥', image: '', price: 22.0, stock: 40, sales: 150, status: 1, spicyLevel: 1 },
-  { id: 7, shopId: 2, categoryId: 4, categoryName: '香锅', name: '中辣香锅', description: '经典辣度，越吃越香', image: '', price: 24.0, stock: 40, sales: 190, status: 1, spicyLevel: 2 },
-  { id: 8, shopId: 2, categoryId: 4, categoryName: '香锅', name: '特辣香锅', description: '重辣挑战，谨慎下单', image: '', price: 26.0, stock: 30, sales: 90, status: 1, spicyLevel: 3 },
-  { id: 9, shopId: 2, categoryId: 5, categoryName: '小吃', name: '炸鸡排', description: '现炸酥脆，配香锅刚好', image: '', price: 9.0, stock: 60, sales: 330, status: 1, spicyLevel: 0 },
+  { id: 1, shopId: 1, categoryId: 1, categoryName: '主食', name: '蛋炒饭', description: '粒粒分明，鸡蛋香浓郁', image: '', price: 12.0, stock: 100, sales: 320, status: 1, spicyLevel: 0, avgRating: 4.5, reviewCount: 128 },
+  { id: 2, shopId: 1, categoryId: 1, categoryName: '主食', name: '牛肉面', description: '大块牛肉，汤浓味美', image: '', price: 15.0, stock: 80, sales: 210, status: 1, spicyLevel: 1, avgRating: 4.6, reviewCount: 86 },
+  { id: 3, shopId: 1, categoryId: 2, categoryName: '小炒', name: '青椒肉丝', description: '家常下饭小炒，微辣', image: '', price: 16.0, stock: 60, sales: 180, status: 1, spicyLevel: 1, avgRating: 4.4, reviewCount: 54 },
+  { id: 4, shopId: 1, categoryId: 2, categoryName: '小炒', name: '番茄炒蛋', description: '酸甜可口，老少皆宜', image: '', price: 13.0, stock: 70, sales: 260, status: 1, spicyLevel: 0, avgRating: 4.7, reviewCount: 96 },
+  { id: 5, shopId: 1, categoryId: 3, categoryName: '饮品', name: '柠檬水', description: '清爽解腻，现泡柠檬', image: '', price: 5.0, stock: 200, sales: 400, status: 1, spicyLevel: 0, avgRating: 4.3, reviewCount: 42 },
+  { id: 6, shopId: 2, categoryId: 4, categoryName: '香锅', name: '微辣香锅', description: '荤素自选，微辣不燥', image: '', price: 22.0, stock: 40, sales: 150, status: 1, spicyLevel: 1, avgRating: 4.6, reviewCount: 73 },
+  { id: 7, shopId: 2, categoryId: 4, categoryName: '香锅', name: '中辣香锅', description: '经典辣度，越吃越香', image: '', price: 24.0, stock: 40, sales: 190, status: 1, spicyLevel: 2, avgRating: 4.5, reviewCount: 61 },
+  { id: 8, shopId: 2, categoryId: 4, categoryName: '香锅', name: '特辣香锅', description: '重辣挑战，谨慎下单', image: '', price: 26.0, stock: 30, sales: 90, status: 1, spicyLevel: 3, avgRating: 4.2, reviewCount: 28 },
+  { id: 9, shopId: 2, categoryId: 5, categoryName: '小吃', name: '炸鸡排', description: '现炸酥脆，配香锅刚好', image: '', price: 9.0, stock: 60, sales: 330, status: 1, spicyLevel: 0, avgRating: 4.8, reviewCount: 110 },
   { id: 10, shopId: 2, categoryId: 6, categoryName: '饮品', name: '冰可乐', description: '冰镇 500ml', image: '', price: 4.0, stock: 200, sales: 500, status: 1, spicyLevel: 0 },
-  { id: 11, shopId: 3, categoryId: 7, categoryName: '沙拉', name: '鸡胸肉沙拉', description: '高蛋白低脂肪，油醋汁', image: '', price: 18.0, stock: 30, sales: 120, status: 1, spicyLevel: 0 },
-  { id: 12, shopId: 3, categoryId: 7, categoryName: '沙拉', name: '牛油果沙拉', description: '牛油果配时蔬，饱腹感强', image: '', price: 21.0, stock: 20, sales: 80, status: 1, spicyLevel: 0 },
-  { id: 13, shopId: 3, categoryId: 8, categoryName: '三明治', name: '金枪鱼三明治', description: '全麦面包，现做现卖', image: '', price: 14.0, stock: 40, sales: 150, status: 1, spicyLevel: 0 },
-  { id: 14, shopId: 3, categoryId: 9, categoryName: '饮品', name: '燕麦拿铁', description: '燕麦奶低负担', image: '', price: 12.0, stock: 50, sales: 210, status: 1, spicyLevel: 0 },
-  { id: 15, shopId: 4, categoryId: 10, categoryName: '面食', name: '兰州拉面', description: '一清二白三红四绿', image: '', price: 10.0, stock: 100, sales: 600, status: 1, spicyLevel: 1 },
-  { id: 16, shopId: 4, categoryId: 10, categoryName: '面食', name: '凉拌面', description: '夏日限定，酸辣爽口', image: '', price: 12.0, stock: 60, sales: 240, status: 1, spicyLevel: 2 }
+  { id: 11, shopId: 3, categoryId: 7, categoryName: '沙拉', name: '鸡胸肉沙拉', description: '高蛋白低脂肪，油醋汁', image: '', price: 18.0, stock: 30, sales: 120, status: 1, spicyLevel: 0, avgRating: 4.4, reviewCount: 37 },
+  { id: 12, shopId: 3, categoryId: 7, categoryName: '沙拉', name: '牛油果沙拉', description: '牛油果配时蔬，饱腹感强', image: '', price: 21.0, stock: 20, sales: 80, status: 1, spicyLevel: 0, avgRating: 4.7, reviewCount: 22 },
+  { id: 13, shopId: 3, categoryId: 8, categoryName: '三明治', name: '金枪鱼三明治', description: '全麦面包，现做现卖', image: '', price: 14.0, stock: 40, sales: 150, status: 1, spicyLevel: 0, avgRating: 4.5, reviewCount: 45 },
+  { id: 14, shopId: 3, categoryId: 9, categoryName: '饮品', name: '燕麦拿铁', description: '燕麦奶低负担', image: '', price: 12.0, stock: 50, sales: 210, status: 1, spicyLevel: 0, avgRating: 4.6, reviewCount: 58 },
+  { id: 15, shopId: 4, categoryId: 10, categoryName: '面食', name: '兰州拉面', description: '一清二白三红四绿', image: '', price: 10.0, stock: 100, sales: 600, status: 1, spicyLevel: 1, avgRating: 4.8, reviewCount: 230 },
+  { id: 16, shopId: 4, categoryId: 10, categoryName: '面食', name: '凉拌面', description: '夏日限定，酸辣爽口', image: '', price: 12.0, stock: 60, sales: 240, status: 1, spicyLevel: 2, avgRating: 4.3, reviewCount: 31 }
 ]
 
 const findShop = (shopId) => SHOPS.find((shop) => shop.id === Number(shopId))
@@ -428,6 +428,8 @@ function ensureOrderSeed() {
       payStatus: 'PAID',
       createTime: created,
       payTime: paid,
+      confirmTime: null,
+      reviewed: false,
       items: [
         { id: 1, orderId: 1, productId: 1, productName: '蛋炒饭', productImage: '', spicyLevel: 0, price: 12.0, quantity: 1, subtotal: 12.0 },
         { id: 2, orderId: 1, productId: 5, productName: '柠檬水', productImage: '', spicyLevel: 0, price: 5.0, quantity: 1, subtotal: 5.0 }
@@ -582,6 +584,41 @@ export function mockPayOrder(orderId) {
   order.orderStatus = 'PENDING_ACCEPT'
   order.payStatus = 'PAID'
   order.payTime = nowIso()
+  writeOrders(orders)
+  return clone(order)
+}
+
+/** 确认订单完成：仅已完成订单可确认，幂等 */
+export function mockConfirmOrder(orderId) {
+  const { orders, order } = findOrderOrFail(orderId)
+  if (order.orderStatus !== 'COMPLETED') throw fail('仅已完成的订单可以确认完成')
+  if (!order.confirmTime) {
+    order.confirmTime = nowIso()
+    writeOrders(orders)
+  }
+  return clone(order)
+}
+
+/** 提交评价：按菜品逐项评分，每单一次（演示模式仅记录评价状态与摘要） */
+export function mockReviewOrder(orderId, payload = {}) {
+  const { orders, order } = findOrderOrFail(orderId)
+  if (order.orderStatus !== 'COMPLETED') throw fail('仅已完成的订单可以评价')
+  if (order.reviewed) throw fail('该订单已评价，不能重复评价')
+  const items = Array.isArray(payload.items) ? payload.items : []
+  if (!items.length) throw fail('请至少对一个菜品评分')
+  const ownedProductIds = new Set((order.items || []).map((item) => Number(item.productId)))
+  const ratings = []
+  for (const item of items) {
+    if (!ownedProductIds.has(Number(item.productId))) throw fail('评价的菜品不属于该订单')
+    const rating = Number(item.rating)
+    if (!(rating >= 1 && rating <= 5)) throw fail('评分需在 1-5 之间')
+    ratings.push({ productId: Number(item.productId), rating })
+  }
+  const content = String(payload.content || '').trim()
+  if (content.length > 500) throw fail('评价内容最多 500 字')
+  order.reviewed = true
+  order.reviewItems = ratings
+  order.reviewContent = content || null
   writeOrders(orders)
   return clone(order)
 }

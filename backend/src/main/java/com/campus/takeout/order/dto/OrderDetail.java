@@ -54,6 +54,12 @@ public class OrderDetail {
     /** 出餐完成时间 */
     private LocalDateTime finishTime;
 
+    /** 用户确认完成时间，为空表示未确认 */
+    private LocalDateTime confirmTime;
+
+    /** 是否已评价（该订单存在评价记录） */
+    private Boolean reviewed;
+
     /** 商家拒单原因 */
     private String rejectReason;
 
@@ -84,6 +90,8 @@ public class OrderDetail {
         detail.setAcceptTime(order.getAcceptTime());
         detail.setPrepareTime(order.getPrepareTime());
         detail.setFinishTime(order.getFinishTime());
+        detail.setConfirmTime(order.getConfirmTime());
+        detail.setReviewed(false);
         detail.setRejectReason(order.getRejectReason());
         detail.setItems(items);
         return detail;

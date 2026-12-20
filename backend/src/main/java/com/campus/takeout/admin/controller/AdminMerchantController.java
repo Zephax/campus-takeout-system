@@ -3,6 +3,7 @@ package com.campus.takeout.admin.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campus.takeout.admin.dto.MerchantAuditRequest;
 import com.campus.takeout.admin.dto.MerchantView;
+import com.campus.takeout.admin.dto.ShopControlRequest;
 import com.campus.takeout.admin.dto.ShopStatusRequest;
 import com.campus.takeout.admin.service.AdminMerchantService;
 import com.campus.takeout.common.BusinessException;
@@ -68,6 +69,17 @@ public class AdminMerchantController {
                                                  @Valid @RequestBody ShopStatusRequest request) {
         requireAdmin(userRole);
         return Result.ok(adminMerchantService.updateShopStatus(id, request.getBusinessStatus(), operatorId));
+    }
+
+    @Operation(summary = "管理员强制关闭 / 解除强制关闭店铺")
+    @PutMapping("/{id}/shop-control")
+    public Result<MerchantView> controlShop(@RequestAttribute(AuthInterceptor.ATTR_USER_ROLE) String userRole,
+                                            @RequestAttribute(AuthInterceptor.ATTR_USER_ID) Long operatorId,
+                                            @PathVariable Long id,
+                                            @Valid @RequestBody ShopControlRequest request) {
+        requireAdmin(userRole);
+        return Result.ok(adminMerchantService.controlShop(
+                id, request.getAction(), request.getReason(), operatorId));
     }
 
     private void requireAdmin(String userRole) {

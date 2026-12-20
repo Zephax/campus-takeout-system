@@ -34,6 +34,7 @@ const routes = [
     redirect: '/merchant/home',
     children: [
       { path: 'merchant/home', name: 'MerchantHome', component: () => import('@/views/merchant/Home.vue'), meta: { title: '商家首页', roles: ['MERCHANT'] } },
+      { path: 'merchant/profile', name: 'MerchantShopProfile', component: () => import('@/views/merchant/ShopProfile.vue'), meta: { title: '店铺资料', roles: ['MERCHANT'] } },
       { path: 'merchant/products', name: 'MerchantProducts', component: () => import('@/views/merchant/Products.vue'), meta: { title: '菜品管理', roles: ['MERCHANT'] } },
       { path: 'merchant/orders', name: 'MerchantOrders', component: () => import('@/views/merchant/Orders.vue'), meta: { title: '订单管理', roles: ['MERCHANT'] } },
       { path: 'admin/users', name: 'AdminUsers', component: () => import('@/views/admin/Users.vue'), meta: { title: '用户管理', roles: ['ADMIN'] } },

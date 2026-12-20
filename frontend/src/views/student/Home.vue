@@ -254,7 +254,7 @@ function canAddDish(product) {
 }
 
 function addTipOf(product) {
-  if (product.shopStatus !== 'OPEN') return '店铺休息中'
+  if (product.shopStatus !== 'OPEN') return '店铺已打烊'
   if ((product.stock ?? 0) < 1) return '已售罄'
   return '加入购物车'
 }

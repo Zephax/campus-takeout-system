@@ -21,7 +21,7 @@
           <span class="sc-name">{{ shop.shopName }}</span>
           <span class="sc-status" :class="shop.businessStatus === 'OPEN' ? 'open' : 'rest'">
             <span v-if="shop.businessStatus === 'OPEN'" class="sc-dot"></span>
-            {{ shop.businessStatus === 'OPEN' ? '营业中' : '休息中' }}
+            {{ shop.businessStatus === 'OPEN' ? '营业中' : '已打烊' }}
           </span>
         </div>
         <div class="sc-meta">

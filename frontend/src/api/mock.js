@@ -32,10 +32,8 @@ function markDegraded(error) {
 
 function isUnavailable(error) {
   if (!error) return true
-  if (error.isBusiness) {
-    // 后端把未实现接口的异常统一包成 code=500（HTTP 200），这种情况按不可用处理
-    return error.code === 500
-  }
+  // 业务错误（含 400/403/404/500 业务码）一律原样抛给调用方，绝不降级为假数据
+  if (error.isBusiness) return false
   if (!error.response) return true
   const status = error.response.status
   return status === 404 || status >= 500
@@ -52,6 +50,17 @@ export async function withFallback(fetcher, mockFetcher) {
     markDegraded(error)
     return mockFetcher()
   }
+}
+
+/**
+ * 严格模式：演示模式返回本地假数据；真实模式只请求后端并原样抛出错误。
+ * 用于写操作（审核、状态变更、提交申请等），避免后端不可用时伪装成功。
+ */
+export async function withStrict(fetcher, mockFetcher) {
+  if (isDemoMode()) {
+    return mockFetcher()
+  }
+  return fetcher()
 }
 
 function fail(message) {
@@ -93,6 +102,8 @@ const SHOPS = [
     logo: '',
     address: '一食堂 2 楼 201',
     businessStatus: 'OPEN',
+    adminControlStatus: 'NORMAL',
+    adminControlReason: null,
     deliveryEnabled: true,
     pickupEnabled: true,
     deliveryFee: 3.0
@@ -105,6 +116,8 @@ const SHOPS = [
     logo: '',
     address: '二食堂 1 楼 105',
     businessStatus: 'OPEN',
+    adminControlStatus: 'NORMAL',
+    adminControlReason: null,
     deliveryEnabled: true,
     pickupEnabled: false,
     deliveryFee: 4.0
@@ -117,6 +130,8 @@ const SHOPS = [
     logo: '',
     address: '三食堂 1 楼 012',
     businessStatus: 'OPEN',
+    adminControlStatus: 'NORMAL',
+    adminControlReason: null,
     deliveryEnabled: false,
     pickupEnabled: true,
     deliveryFee: 0
@@ -129,6 +144,8 @@ const SHOPS = [
     logo: '',
     address: '北门商业街 18 号',
     businessStatus: 'CLOSED',
+    adminControlStatus: 'NORMAL',
+    adminControlReason: null,
     deliveryEnabled: true,
     pickupEnabled: true,
     deliveryFee: 2.0
@@ -161,6 +178,23 @@ const PRODUCTS = [
 const findShop = (shopId) => SHOPS.find((shop) => shop.id === Number(shopId))
 const findProduct = (productId) => PRODUCTS.find((product) => product.id === Number(productId))
 
+function isShopVisibleMock(shop) {
+  return Boolean(shop) && shop.adminControlStatus !== 'FORCE_CLOSED'
+}
+
+function isShopOrderableMock(shop) {
+  return isShopVisibleMock(shop) && shop.businessStatus === 'OPEN'
+}
+
+function orderBlockReason(shop) {
+  if (!shop) return '店铺不存在'
+  if (shop.adminControlStatus === 'FORCE_CLOSED') {
+    return shop.adminControlReason ? `店铺已被管理员强制关闭：${shop.adminControlReason}` : '店铺已被管理员强制关闭，暂不可用'
+  }
+  if (shop.businessStatus !== 'OPEN') return '店铺已打烊，暂不接单'
+  return ''
+}
+
 function productWithShop(product) {
   const shop = findShop(product.shopId)
   return { ...product, shopName: shop?.shopName || '' }
@@ -172,22 +206,25 @@ export function mockShopPage(params = {}) {
   const page = Math.max(1, Number(params.page) || 1)
   const size = Math.max(1, Number(params.size) || 10)
   const start = (page - 1) * size
+  const visible = SHOPS.filter(isShopVisibleMock)
   return {
-    records: clone(SHOPS.slice(start, start + size)),
-    total: SHOPS.length,
+    records: clone(visible.slice(start, start + size)),
+    total: visible.length,
     current: page,
     size,
-    pages: Math.ceil(SHOPS.length / size)
+    pages: Math.ceil(visible.length / size)
   }
 }
 
 export function mockShopDetail(shopId) {
   const shop = findShop(shopId)
-  if (!shop) throw fail('店铺不存在或已下线')
+  if (!shop || !isShopVisibleMock(shop)) throw fail('店铺不存在或已下线')
   return clone(shop)
 }
 
 export function mockShopProducts(shopId, params = {}) {
+  const shop = findShop(shopId)
+  if (!shop || !isShopVisibleMock(shop)) throw fail('店铺不存在或已下线')
   const categoryId = params.categoryId ? Number(params.categoryId) : null
   return PRODUCTS
     .filter((product) => product.shopId === Number(shopId) && product.status === 1)
@@ -198,6 +235,8 @@ export function mockShopProducts(shopId, params = {}) {
 export function mockProductDetail(productId) {
   const product = findProduct(productId)
   if (!product || product.status !== 1) throw fail('菜品不存在或已下架')
+  const shop = findShop(product.shopId)
+  if (!shop || !isShopVisibleMock(shop)) throw fail('菜品不存在或已下架')
   return clone(productWithShop(product))
 }
 
@@ -214,7 +253,7 @@ function pickRecommendations(message) {
 
   const base = PRODUCTS
     .filter((product) => product.status === 1 && product.stock > 0)
-    .filter((product) => findShop(product.shopId)?.businessStatus === 'OPEN')
+    .filter((product) => isShopOrderableMock(findShop(product.shopId)))
 
   let list = base
   if (budget > 0) list = list.filter((product) => Number(product.price) <= budget)
@@ -346,7 +385,8 @@ export function mockAddCartItem(payload = {}) {
   const product = findProduct(productId)
   if (!product || product.status !== 1) throw fail('菜品不存在或已下架')
   const shop = findShop(product.shopId)
-  if (!shop || shop.businessStatus !== 'OPEN') throw fail('店铺休息中，暂不接单')
+  const blockReason = orderBlockReason(shop)
+  if (blockReason) throw fail(blockReason)
 
   const carts = readCarts()
   let entry = carts.find((cart) => cart.shopId === product.shopId)
@@ -484,7 +524,8 @@ export function mockCreateOrder(payload = {}) {
   const deliveryType = payload.deliveryType
   const shop = findShop(shopId)
   if (!shop) throw fail('店铺不存在')
-  if (shop.businessStatus !== 'OPEN') throw fail('店铺当前休息中，暂不接单')
+  const blockReason = orderBlockReason(shop)
+  if (blockReason) throw fail(blockReason)
   if (deliveryType !== 'DELIVERY' && deliveryType !== 'PICKUP') throw fail('请选择配送方式')
   if (deliveryType === 'DELIVERY' && !shop.deliveryEnabled) throw fail('该店铺不支持商家配送')
   if (deliveryType === 'PICKUP' && !shop.pickupEnabled) throw fail('该店铺不支持到店自取')

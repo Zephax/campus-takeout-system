@@ -1,6 +1,6 @@
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request'
-import { withFallback, mockGenerateDescription } from './mock'
+import { withFallback, withStrict, mockGenerateDescription } from './mock'
 
 /**
  * 商家端接口封装。
@@ -68,7 +68,6 @@ export function merchantOrderStatusOf(order) {
 /* ------------------------------ 本地假数据 ------------------------------ */
 
 const clone = (value) => JSON.parse(JSON.stringify(value))
-
 const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60 * 1000).toISOString()
 
 const seedProducts = () => [
@@ -197,17 +196,60 @@ const seedOrders = () => [
   }
 ]
 
+const SHOP_TYPES = [
+  { code: 'RICE', name: '盖浇饭·快餐', description: '现炒盖浇饭，出餐快、性价比高，校园快餐首选' },
+  { code: 'NOODLE', name: '面食', description: '汤面拌面现煮现拌，面食小吃地道实惠' },
+  { code: 'MALATANG', name: '麻辣香锅·麻辣烫', description: '现拌香锅与自选麻辣烫，麻辣鲜香任你选' },
+  { code: 'LIGHT', name: '轻食沙拉', description: '低卡轻食与健康餐，减脂期的最佳选择' },
+  { code: 'DRINK', name: '饮品甜品', description: '现制茶饮与手作甜品，点一杯犒劳自己' },
+  { code: 'SNACK', name: '小吃炸物', description: '炸物烤串小食，课间课后的快乐源泉' }
+]
+
+const seedMerchant = () => ({
+  userId: 5,
+  username: 'canteen1',
+  accountEnabled: true,
+  merchantName: '一食堂家常菜档口',
+  contactPhone: '135****7712',
+  auditStatus: 'APPROVED',
+  rejectReason: null
+})
+
+const seedShop = () => ({
+  id: DEMO_SHOP_ID,
+  shopName: '一食堂·家常菜',
+  shopType: 'RICE',
+  description: '校园家常小炒，量大实惠，米饭免费加',
+  logo: '',
+  address: '一食堂 2 楼 201',
+  deliveryFee: 3.0,
+  deliveryEnabled: true,
+  pickupEnabled: true,
+  businessStatus: 'OPEN',
+  adminControlStatus: 'NORMAL',
+  adminControlReason: null
+})
+
+function normalizeStore(parsed) {
+  const merchant = { ...seedMerchant(), ...(parsed.merchant || {}) }
+  const shop = parsed.shop === null ? null : { ...seedShop(), ...(parsed.shop || {}) }
+  const changeRequests = Array.isArray(parsed.changeRequests) ? parsed.changeRequests : []
+  return { ...parsed, merchant, shop, changeRequests }
+}
+
 function readStore() {
   try {
     const raw = localStorage.getItem(STORE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.orders)) return parsed
+      if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.orders)) {
+        return normalizeStore(parsed)
+      }
     }
   } catch (e) {
     // 数据损坏或存储不可用时重新播种
   }
-  const seeded = { products: seedProducts(), orders: seedOrders() }
+  const seeded = normalizeStore({ products: seedProducts(), orders: seedOrders() })
   writeStore(seeded)
   return seeded
 }
@@ -436,6 +478,242 @@ function mockHotProducts(limit = 5) {
     }))
 }
 
+/* ------------------------------ 入驻 / 店铺 ------------------------------ */
+
+const shopTypeNameOf = (code) => SHOP_TYPES.find((item) => item.code === code)?.name || ''
+
+function mockOnboarding() {
+  const { merchant, shop } = readStore()
+  let state = 'SHOP_READY'
+  if (merchant.accountEnabled === false) state = 'DISABLED'
+  else if (!merchant.auditStatus || merchant.auditStatus === 'PENDING') state = 'PENDING_AUDIT'
+  else if (merchant.auditStatus === 'REJECTED') state = 'REJECTED'
+  else if (!shop) state = 'NO_SHOP'
+  return {
+    state,
+    userId: merchant.userId,
+    username: merchant.username,
+    accountEnabled: merchant.accountEnabled !== false,
+    merchantId: merchant.merchantName ? 1 : null,
+    merchantName: merchant.merchantName || null,
+    contactPhone: merchant.contactPhone || null,
+    auditStatus: merchant.auditStatus || null,
+    rejectReason: merchant.rejectReason || null,
+    shopId: shop?.id ?? null,
+    shopName: shop?.shopName ?? null,
+    businessStatus: shop?.businessStatus ?? null,
+    adminControlStatus: shop?.adminControlStatus ?? null,
+    adminControlReason: shop?.adminControlReason ?? null
+  }
+}
+
+function mockReapply(payload = {}) {
+  const store = readStore()
+  if (store.merchant.accountEnabled === false) throw fail('账号已停用，请联系管理员')
+  if (store.merchant.auditStatus !== 'REJECTED') throw fail('当前审核状态不允许重新提交申请')
+  if (payload.merchantName !== undefined) {
+    const name = String(payload.merchantName || '').trim()
+    if (!name) throw fail('商家名称不能为空')
+    store.merchant.merchantName = name
+  }
+  if (payload.contactPhone !== undefined) {
+    const phone = String(payload.contactPhone || '').trim()
+    if (!phone) throw fail('联系电话不能为空')
+    store.merchant.contactPhone = phone
+  }
+  store.merchant.auditStatus = 'PENDING'
+  store.merchant.rejectReason = null
+  writeStore(store)
+  return mockOnboarding()
+}
+
+function mockShopView(store) {
+  const shop = store.shop
+  if (!shop) return null
+  const products = store.products.filter((product) => product.shopId === Number(shop.id))
+  return clone({
+    ...shop,
+    shopType: shop.shopType || 'RICE',
+    categories: [],
+    products
+  })
+}
+
+function mockGetMyShop() {
+  const store = readStore()
+  if (store.merchant.accountEnabled === false) throw fail('账号已停用，请联系管理员')
+  if (store.merchant.auditStatus !== 'APPROVED') throw fail('商家尚未通过审核，暂不能访问店铺')
+  return mockShopView(store)
+}
+
+function mockCreateShop(payload = {}) {
+  const store = readStore()
+  if (store.merchant.accountEnabled === false) throw fail('账号已停用，请联系管理员')
+  if (store.merchant.auditStatus !== 'APPROVED') throw fail('商家尚未通过审核，暂不能创建店铺')
+  if (store.shop) throw fail('已创建过店铺，请勿重复提交')
+  const shopName = String(payload.shopName || '').trim()
+  if (!shopName) throw fail('店铺名称不能为空')
+  const address = String(payload.address || '').trim()
+  if (!address) throw fail('店铺地址不能为空')
+  if (!payload.shopType || !SHOP_TYPES.some((item) => item.code === payload.shopType)) {
+    throw fail('店铺类型不存在')
+  }
+  const deliveryEnabled = payload.deliveryEnabled !== false
+  const pickupEnabled = payload.pickupEnabled !== false
+  if (!deliveryEnabled && !pickupEnabled) throw fail('商家配送与到店自取至少开启一项')
+  const fee = Number(payload.deliveryFee)
+  if (!Number.isFinite(fee) || fee < 0 || fee > 20) throw fail('配送费需在 0 到 20 元之间')
+  store.shop = {
+    id: DEMO_SHOP_ID,
+    shopName,
+    shopType: payload.shopType,
+    description: String(payload.description || '').trim(),
+    logo: String(payload.logo || '').trim(),
+    address,
+    deliveryFee: round2(fee),
+    deliveryEnabled,
+    pickupEnabled,
+    businessStatus: 'CLOSED',
+    adminControlStatus: 'NORMAL',
+    adminControlReason: null
+  }
+  writeStore(store)
+  return mockShopView(store)
+}
+
+function mockUpdateShopStatus(businessStatus) {
+  if (!['OPEN', 'CLOSED'].includes(businessStatus)) throw fail('营业状态不合法')
+  const store = readStore()
+  if (store.merchant.accountEnabled === false) throw fail('账号已停用，请联系管理员')
+  if (store.merchant.auditStatus !== 'APPROVED') throw fail('商家尚未通过审核，暂不能操作')
+  const shop = store.shop
+  if (!shop) throw fail('尚未创建店铺')
+  if (businessStatus === 'OPEN' && shop.adminControlStatus === 'FORCE_CLOSED') {
+    throw fail(shop.adminControlReason
+      ? `店铺已被管理员强制关闭，无法开店：${shop.adminControlReason}`
+      : '店铺已被管理员强制关闭，无法开店')
+  }
+  shop.businessStatus = businessStatus
+  writeStore(store)
+  return mockShopView(store)
+}
+
+const snapshotFromShop = (shop) => ({
+  shopName: String(shop.shopName || '').trim(),
+  description: String(shop.description || '').trim(),
+  logo: String(shop.logo || '').trim(),
+  address: String(shop.address || '').trim(),
+  deliveryFee: round2(shop.deliveryFee),
+  deliveryEnabled: Boolean(shop.deliveryEnabled),
+  pickupEnabled: Boolean(shop.pickupEnabled)
+})
+
+const normalizeProfileSnapshot = (payload = {}) => ({
+  shopName: String(payload.shopName || '').trim(),
+  description: String(payload.description || '').trim(),
+  logo: String(payload.logo || '').trim(),
+  address: String(payload.address || '').trim(),
+  deliveryFee: round2(payload.deliveryFee),
+  deliveryEnabled: Boolean(payload.deliveryEnabled),
+  pickupEnabled: Boolean(payload.pickupEnabled)
+})
+
+function diffSnapshot(oldSnap, newSnap) {
+  const before = oldSnap || {}
+  const after = newSnap || {}
+  const text = (v) => (v == null ? '' : String(v))
+  const logoText = (v) => (String(v || '').trim() ? '已上传 Logo' : '未设置')
+  const feeText = (v) => `¥${Number(v || 0).toFixed(2)}`
+  const boolText = (v) => (v ? '支持' : '不支持')
+  const fields = []
+  const add = (field, label, oldText, newText) => {
+    if (oldText !== newText) fields.push({ field, label, oldText, newText })
+  }
+  add('shopName', '店铺名称', text(before.shopName), text(after.shopName))
+  add('description', '店铺简介', text(before.description), text(after.description))
+  add('logo', '店铺 Logo', logoText(before.logo), logoText(after.logo))
+  add('address', '店铺地址', text(before.address), text(after.address))
+  add('deliveryFee', '配送费', feeText(before.deliveryFee), feeText(after.deliveryFee))
+  add('deliveryEnabled', '商家配送', boolText(before.deliveryEnabled), boolText(after.deliveryEnabled))
+  add('pickupEnabled', '到店自取', boolText(before.pickupEnabled), boolText(after.pickupEnabled))
+  return fields
+}
+
+function requestView(req) {
+  return clone({
+    ...req,
+    changedFields: diffSnapshot(req.oldData, req.newData)
+  })
+}
+
+function mockGetProfile() {
+  const store = readStore()
+  if (store.merchant.accountEnabled === false) throw fail('账号已停用，请联系管理员')
+  if (store.merchant.auditStatus !== 'APPROVED') throw fail('商家尚未通过审核，暂不能操作')
+  const shop = store.shop
+  if (!shop) throw fail('尚未创建店铺，请先创建店铺')
+  const requests = store.changeRequests.filter((item) => item.shopId === shop.id)
+  const latest = requests.length ? requests[requests.length - 1] : null
+  const pending = Boolean(latest && latest.auditStatus === 'PENDING')
+  return {
+    shopId: shop.id,
+    shopName: shop.shopName,
+    shopType: shop.shopType || 'RICE',
+    description: shop.description || '',
+    logo: shop.logo || '',
+    address: shop.address || '',
+    deliveryFee: shop.deliveryFee,
+    deliveryEnabled: Boolean(shop.deliveryEnabled),
+    pickupEnabled: Boolean(shop.pickupEnabled),
+    businessStatus: shop.businessStatus,
+    adminControlStatus: shop.adminControlStatus || 'NORMAL',
+    adminControlReason: shop.adminControlReason || null,
+    canSubmit: !pending,
+    pending,
+    latestRequest: latest ? requestView(latest) : null
+  }
+}
+
+function mockSubmitChangeRequest(payload = {}) {
+  const store = readStore()
+  if (store.merchant.accountEnabled === false) throw fail('账号已停用，请联系管理员')
+  if (store.merchant.auditStatus !== 'APPROVED') throw fail('商家尚未通过审核，暂不能操作')
+  const shop = store.shop
+  if (!shop) throw fail('尚未创建店铺，请先创建店铺')
+  const newData = normalizeProfileSnapshot(payload)
+  if (!newData.shopName) throw fail('店铺名称不能为空')
+  if (!newData.address) throw fail('店铺地址不能为空')
+  if (!newData.deliveryEnabled && !newData.pickupEnabled) throw fail('商家配送与到店自取至少开启一项')
+  if (newData.deliveryFee < 0 || newData.deliveryFee > 20) throw fail('配送费需在 0 到 20 元之间')
+  const oldData = snapshotFromShop(shop)
+  if (diffSnapshot(oldData, newData).length === 0) throw fail('店铺资料未发生变更')
+  if (store.changeRequests.some((item) => item.shopId === shop.id && item.auditStatus === 'PENDING')) {
+    throw fail('已有待审核的修改申请，请等待审核结果')
+  }
+  const id = store.changeRequests.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1
+  const now = new Date().toISOString()
+  const req = {
+    id,
+    merchantId: 1,
+    shopId: shop.id,
+    oldData,
+    newData,
+    auditStatus: 'PENDING',
+    rejectReason: null,
+    auditorId: null,
+    auditTime: null,
+    createTime: now,
+    updateTime: now
+  }
+  store.changeRequests.push(req)
+  writeStore(store)
+  return requestView(req)
+}
+
+function mockShopTypes() {
+  return clone(SHOP_TYPES)
+}
+
 /* -------------------------------- 对外接口 -------------------------------- */
 
 export const getMerchantProducts = (params) =>
@@ -445,25 +723,25 @@ export const getMerchantProducts = (params) =>
   )
 
 export const createMerchantProduct = (data) =>
-  withFallback(
+  withStrict(
     () => request.post('/merchant/products', data),
     () => mockCreateMerchantProduct(data)
   )
 
 export const updateMerchantProduct = (id, data) =>
-  withFallback(
+  withStrict(
     () => request.put(`/merchant/products/${id}`, data),
     () => mockUpdateMerchantProduct(id, data)
   )
 
 export const updateMerchantProductStatus = (id, status) =>
-  withFallback(
+  withStrict(
     () => request.put(`/merchant/products/${id}/status`, { status }),
     () => mockUpdateMerchantProductStatus(id, status)
   )
 
 export const deleteMerchantProduct = (id) =>
-  withFallback(
+  withStrict(
     () => request.delete(`/merchant/products/${id}`),
     () => mockDeleteMerchantProduct(id)
   )
@@ -475,25 +753,25 @@ export const getMerchantOrders = (params) =>
   )
 
 export const acceptMerchantOrder = (id) =>
-  withFallback(
+  withStrict(
     () => request.post(`/merchant/orders/${id}/accept`),
     () => mockAcceptMerchantOrder(id)
   )
 
 export const rejectMerchantOrder = (id, reason) =>
-  withFallback(
+  withStrict(
     () => request.post(`/merchant/orders/${id}/reject`, { reason }),
     () => mockRejectMerchantOrder(id, { reason })
   )
 
 export const prepareMerchantOrder = (id) =>
-  withFallback(
+  withStrict(
     () => request.post(`/merchant/orders/${id}/prepare`),
     () => mockPrepareMerchantOrder(id)
   )
 
 export const completeMerchantOrder = (id) =>
-  withFallback(
+  withStrict(
     () => request.post(`/merchant/orders/${id}/complete`),
     () => mockCompleteMerchantOrder(id)
   )
@@ -514,6 +792,56 @@ export const getMerchantHotProducts = (limit = 5) =>
   withFallback(
     () => request.get('/merchant/statistics/products', { params: { limit } }),
     () => mockHotProducts(limit)
+  )
+
+/* —— 入驻引导 / 店铺资料 —— */
+
+export const getMerchantOnboarding = () =>
+  withStrict(
+    () => request.get('/merchant/onboarding'),
+    () => mockOnboarding()
+  )
+
+export const reapplyMerchantOnboarding = (payload = {}) =>
+  withStrict(
+    () => request.put('/merchant/onboarding/reapply', payload),
+    () => mockReapply(payload)
+  )
+
+export const getMerchantShop = () =>
+  withStrict(
+    () => request.get('/merchant/shop'),
+    () => mockGetMyShop()
+  )
+
+export const createMerchantShop = (payload) =>
+  withStrict(
+    () => request.post('/merchant/shops', payload),
+    () => mockCreateShop(payload)
+  )
+
+export const updateMerchantShopStatus = (businessStatus) =>
+  withStrict(
+    () => request.put('/merchant/shop/status', { businessStatus }),
+    () => mockUpdateShopStatus(businessStatus)
+  )
+
+export const getMerchantShopTypes = () =>
+  withStrict(
+    () => request.get('/merchant/shop-types'),
+    () => mockShopTypes()
+  )
+
+export const getMerchantShopProfile = () =>
+  withStrict(
+    () => request.get('/merchant/shop/profile'),
+    () => mockGetProfile()
+  )
+
+export const submitMerchantShopChange = (payload) =>
+  withStrict(
+    () => request.post('/merchant/shop/change-requests', payload),
+    () => mockSubmitChangeRequest(payload)
   )
 
 /** 菜品文案生成（AI 占位实现，后端为空时用模板拼接） */

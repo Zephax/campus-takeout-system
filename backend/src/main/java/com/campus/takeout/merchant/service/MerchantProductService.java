@@ -16,6 +16,7 @@ import com.campus.takeout.product.entity.Product;
 import com.campus.takeout.product.mapper.ProductMapper;
 import com.campus.takeout.shop.entity.Shop;
 import com.campus.takeout.shop.mapper.ShopMapper;
+import com.campus.takeout.shop.service.ShopAccessService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -40,17 +41,20 @@ public class MerchantProductService {
     private final ProductMapper productMapper;
     private final CategoryMapper categoryMapper;
     private final CartItemMapper cartItemMapper;
+    private final ShopAccessService shopAccessService;
 
     public MerchantProductService(MerchantMapper merchantMapper,
                                   ShopMapper shopMapper,
                                   ProductMapper productMapper,
                                   CategoryMapper categoryMapper,
-                                  CartItemMapper cartItemMapper) {
+                                  CartItemMapper cartItemMapper,
+                                  ShopAccessService shopAccessService) {
         this.merchantMapper = merchantMapper;
         this.shopMapper = shopMapper;
         this.productMapper = productMapper;
         this.categoryMapper = categoryMapper;
         this.cartItemMapper = cartItemMapper;
+        this.shopAccessService = shopAccessService;
     }
 
     private static final long MAX_PAGE_SIZE = 50;
@@ -164,11 +168,7 @@ public class MerchantProductService {
      * 按当前登录用户解析出归属店铺并校验存在性。
      */
     private Shop requireOwnShop(Long userId) {
-        Merchant merchant = merchantMapper.selectOne(new LambdaQueryWrapper<Merchant>()
-                .eq(Merchant::getUserId, userId));
-        if (merchant == null) {
-            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "当前账号不是商家");
-        }
+        Merchant merchant = shopAccessService.requireApprovedMerchant(userId);
         Shop shop = shopMapper.selectOne(new LambdaQueryWrapper<Shop>()
                 .eq(Shop::getMerchantId, merchant.getId())
                 .last("LIMIT 1"));

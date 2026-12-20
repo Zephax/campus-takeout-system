@@ -39,7 +39,7 @@
               <span class="shop-name">{{ cart.shopName || '店铺' }}</span>
               <span class="sc-status" :class="cart.businessStatus === 'OPEN' ? 'open' : 'rest'">
                 <span v-if="cart.businessStatus === 'OPEN'" class="sc-dot"></span>
-                {{ cart.businessStatus === 'OPEN' ? '营业中' : '休息中' }}
+                {{ cart.businessStatus === 'OPEN' ? '营业中' : '已打烊' }}
               </span>
               <span class="count">共 {{ cart.totalQuantity }} 件</span>
             </div>
@@ -426,7 +426,7 @@ function openConfirm(cart) {
   }
   if (!canSubmit(cart)) {
     if (cart.businessStatus !== 'OPEN') {
-      ElMessage.warning('店铺休息中，暂不能下单')
+      ElMessage.warning('店铺已打烊，暂不能下单')
     } else if (cart.items.some((item) => item.status !== 1)) {
       ElMessage.warning('有菜品已下架，请删除后再下单')
     } else if (!checkouts.value[cart.cartId]?.deliveryType) {

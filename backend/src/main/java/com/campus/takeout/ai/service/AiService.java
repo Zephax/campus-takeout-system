@@ -20,6 +20,7 @@ import com.campus.takeout.product.entity.Product;
 import com.campus.takeout.product.mapper.ProductMapper;
 import com.campus.takeout.shop.entity.Shop;
 import com.campus.takeout.shop.mapper.ShopMapper;
+import com.campus.takeout.shop.service.ShopAccessService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -80,11 +81,13 @@ public class AiService {
     private final AiProperties properties;
     private final ObjectMapper objectMapper;
     private final AiReviewMapper reviewMapper;
+    private final ShopAccessService shopAccessService;
 
     public AiService(ProductMapper productMapper, CategoryMapper categoryMapper, ShopMapper shopMapper,
                      AiIntentParser intentParser, AiLlmClient llmClient,
                      LlmIntentExtractor llmIntentExtractor, AiChatLogMapper chatLogMapper,
-                     AiProperties properties, ObjectMapper objectMapper, AiReviewMapper reviewMapper) {
+                     AiProperties properties, ObjectMapper objectMapper, AiReviewMapper reviewMapper,
+                     ShopAccessService shopAccessService) {
         this.productMapper = productMapper;
         this.categoryMapper = categoryMapper;
         this.shopMapper = shopMapper;
@@ -95,6 +98,7 @@ public class AiService {
         this.properties = properties;
         this.objectMapper = objectMapper;
         this.reviewMapper = reviewMapper;
+        this.shopAccessService = shopAccessService;
     }
 
     /** 对话点餐：加载历史 → 意图解析（规则/LLM，带上下文）→ 候选菜品 → 写历史；意图为空时反问澄清 */
@@ -442,10 +446,8 @@ public class AiService {
     }
 
     private List<Product> queryCandidates(AiIntent intent, Long shopId, boolean ignoreBudget) {
-        // 只推荐营业中的店铺（与前端店铺列表一致，休息中的店不参与推荐）
-        List<Long> openShopIds = shopMapper.selectList(new LambdaQueryWrapper<Shop>()
-                        .eq(Shop::getBusinessStatus, Shop.STATUS_OPEN))
-                .stream().map(Shop::getId).toList();
+        // 只推荐当前可接单店铺（营业中、未被管理员强制关闭、商家审核通过且账号启用）
+        List<Long> openShopIds = shopAccessService.orderableShopIds();
         if (openShopIds.isEmpty()) {
             return List.of();
         }

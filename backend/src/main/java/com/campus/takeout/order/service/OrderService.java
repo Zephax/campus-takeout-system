@@ -25,6 +25,7 @@ import com.campus.takeout.product.entity.Product;
 import com.campus.takeout.product.mapper.ProductMapper;
 import com.campus.takeout.shop.entity.Shop;
 import com.campus.takeout.shop.mapper.ShopMapper;
+import com.campus.takeout.shop.service.ShopAccessService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -68,12 +69,13 @@ public class OrderService {
     private final ShopMapper shopMapper;
     private final PaymentService paymentService;
     private final ReviewMapper reviewMapper;
+    private final ShopAccessService shopAccessService;
 
     public OrderService(OrdersMapper ordersMapper, OrderItemMapper orderItemMapper,
                         CartMapper cartMapper, CartItemMapper cartItemMapper,
                         ProductMapper productMapper, CategoryMapper categoryMapper,
                         ShopMapper shopMapper, PaymentService paymentService,
-                        ReviewMapper reviewMapper) {
+                        ReviewMapper reviewMapper, ShopAccessService shopAccessService) {
         this.ordersMapper = ordersMapper;
         this.orderItemMapper = orderItemMapper;
         this.cartMapper = cartMapper;
@@ -83,6 +85,7 @@ public class OrderService {
         this.shopMapper = shopMapper;
         this.paymentService = paymentService;
         this.reviewMapper = reviewMapper;
+        this.shopAccessService = shopAccessService;
     }
 
     /**
@@ -95,9 +98,8 @@ public class OrderService {
         if (shop == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
-        if (!Shop.STATUS_OPEN.equals(shop.getBusinessStatus())) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "店铺当前休息中，暂不接单");
-        }
+        // 下单时重新校验：营业中、未被管理员强制关闭、商家审核通过且账号启用
+        shopAccessService.requireOrderable(shop);
 
         Cart cart = cartMapper.selectOne(new LambdaQueryWrapper<Cart>()
                 .eq(Cart::getUserId, userId)

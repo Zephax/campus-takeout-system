@@ -27,6 +27,9 @@ public class MerchantView {
     private String shopName;
     /** OPEN / CLOSED；无店铺时为 null */
     private String businessStatus;
+    /** NORMAL / FORCE_CLOSED；无店铺时为 null */
+    private String adminControlStatus;
+    private String adminControlReason;
     private LocalDateTime createTime;
 
     public static MerchantView of(Merchant merchant, SysUser user, Shop shop) {
@@ -42,6 +45,8 @@ public class MerchantView {
             view.setShopId(shop.getId());
             view.setShopName(shop.getShopName());
             view.setBusinessStatus(shop.getBusinessStatus());
+            view.setAdminControlStatus(shop.getAdminControlStatus());
+            view.setAdminControlReason(shop.getAdminControlReason());
         }
         view.setCreateTime(merchant.getCreateTime());
         return view;

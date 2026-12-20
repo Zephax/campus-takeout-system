@@ -53,16 +53,18 @@ CREATE TABLE IF NOT EXISTS shop (
   merchant_id      BIGINT       NOT NULL COMMENT '关联 merchant.id',
   shop_name        VARCHAR(100) NOT NULL COMMENT '店铺名称',
   description      VARCHAR(500)  DEFAULT NULL COMMENT '店铺简介',
-  logo             VARCHAR(255)  DEFAULT NULL COMMENT '店铺 logo',
+  logo             LONGTEXT     NULL COMMENT '店铺 logo（URL / 本地路径 / Base64 dataURL）',
   address          VARCHAR(255)  DEFAULT NULL COMMENT '店铺地址',
   business_status  VARCHAR(20)  NOT NULL DEFAULT 'OPEN' COMMENT '营业状态：OPEN/CLOSED',
+  admin_control_status VARCHAR(20) NOT NULL DEFAULT 'NORMAL' COMMENT '管理员管控状态：NORMAL/FORCE_CLOSED',
+  admin_control_reason VARCHAR(255) DEFAULT NULL COMMENT '管理员强制关闭原因',
   delivery_enabled TINYINT      NOT NULL DEFAULT 1 COMMENT '是否支持商家配送：1是 0否',
   pickup_enabled   TINYINT      NOT NULL DEFAULT 1 COMMENT '是否支持到店自取：1是 0否',
   delivery_fee     DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '配送费',
   create_time      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   update_time      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
-  KEY idx_merchant_id (merchant_id)
+  UNIQUE KEY uk_shop_merchant (merchant_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='店铺';
 
 -- ------------------------------------------------------------
@@ -227,6 +229,30 @@ CREATE TABLE IF NOT EXISTS review (
   KEY idx_shop_id (shop_id),
   KEY idx_product_id (product_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单评价（可选）';
+
+-- ------------------------------------------------------------
+-- 13. 商家店铺资料修改申请
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS merchant_shop_change_request (
+  id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+  merchant_id     BIGINT       NOT NULL COMMENT '商家 merchant.id',
+  shop_id         BIGINT       NOT NULL COMMENT '店铺 shop.id',
+  old_data        LONGTEXT     NULL COMMENT '提交时的店铺资料快照 JSON',
+  new_data        LONGTEXT     NULL COMMENT '申请修改后的店铺资料 JSON',
+  audit_status    VARCHAR(20)  NOT NULL DEFAULT 'PENDING' COMMENT '审核状态：PENDING/APPROVED/REJECTED',
+  reject_reason   VARCHAR(500) DEFAULT NULL COMMENT '最近一次驳回原因',
+  auditor_id      BIGINT       DEFAULT NULL COMMENT '审核人 sys_user.id',
+  audit_time      DATETIME     DEFAULT NULL COMMENT '审核时间',
+  create_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '申请时间',
+  update_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  pending_shop_id BIGINT GENERATED ALWAYS AS (CASE WHEN audit_status = 'PENDING' THEN shop_id ELSE NULL END) STORED COMMENT '仅待审核记录取 shop_id，用于唯一约束兜底单店单待审',
+  PRIMARY KEY (id),
+  KEY idx_mscr_merchant_id (merchant_id),
+  KEY idx_mscr_shop_id (shop_id),
+  KEY idx_mscr_audit_status (audit_status),
+  KEY idx_mscr_create_time (create_time),
+  UNIQUE KEY uk_mscr_pending_shop (pending_shop_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商家店铺资料修改申请';
 
 -- ============================================================
 -- 演示数据（可选）

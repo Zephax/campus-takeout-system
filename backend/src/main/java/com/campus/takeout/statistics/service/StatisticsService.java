@@ -2,6 +2,7 @@ package com.campus.takeout.statistics.service;
 
 import com.campus.takeout.common.BusinessException;
 import com.campus.takeout.common.ResultCode;
+import com.campus.takeout.shop.service.ShopAccessService;
 import com.campus.takeout.statistics.dto.HotProduct;
 import com.campus.takeout.statistics.dto.MerchantOverview;
 import com.campus.takeout.statistics.dto.SalesPoint;
@@ -31,9 +32,11 @@ public class StatisticsService {
     private static final DateTimeFormatter AXIS_DATE = DateTimeFormatter.ofPattern("MM-dd");
 
     private final StatisticsMapper statisticsMapper;
+    private final ShopAccessService shopAccessService;
 
-    public StatisticsService(StatisticsMapper statisticsMapper) {
+    public StatisticsService(StatisticsMapper statisticsMapper, ShopAccessService shopAccessService) {
         this.statisticsMapper = statisticsMapper;
+        this.shopAccessService = shopAccessService;
     }
 
     public MerchantOverview overview(Long userId) {
@@ -88,5 +91,6 @@ public class StatisticsService {
         if (statisticsMapper.countMerchantByUser(userId) <= 0) {
             throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "仅商家账号可查看经营统计");
         }
+        shopAccessService.requireApprovedMerchant(userId);
     }
 }

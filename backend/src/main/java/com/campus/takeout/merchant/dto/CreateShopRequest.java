@@ -29,6 +29,9 @@ public class CreateShopRequest {
     @Size(max = 500, message = "店铺简介最长 500 个字符")
     private String description;
 
+    @Size(max = 4000000, message = "店铺 Logo 图片过大")
+    private String logo;
+
     @NotBlank(message = "店铺地址不能为空")
     @Size(max = 255, message = "店铺地址最长 255 个字符")
     private String address;

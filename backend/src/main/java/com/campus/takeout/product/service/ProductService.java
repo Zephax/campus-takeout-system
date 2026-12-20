@@ -68,6 +68,8 @@ public class ProductService {
                 || !Integer.valueOf(Product.STATUS_ON_SHELF).equals(product.getStatus())) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
+        // 所属店铺不可见（强制关闭/商家未通过审核或账号停用）时，菜品详情同样不可见；商家自行打烊仍可浏览
+        shopService.getById(product.getShopId());
         attachRatings(List.of(product));
         return product;
     }

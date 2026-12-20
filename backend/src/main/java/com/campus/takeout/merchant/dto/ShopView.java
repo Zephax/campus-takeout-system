@@ -25,10 +25,17 @@ public class ShopView {
 
     private String description;
 
+    private String logo;
+
     private String address;
 
     /** OPEN 营业中 / CLOSED 打烊 */
     private String businessStatus;
+
+    /** NORMAL 正常 / FORCE_CLOSED 管理员强制关闭 */
+    private String adminControlStatus;
+
+    private String adminControlReason;
 
     private Boolean deliveryEnabled;
 

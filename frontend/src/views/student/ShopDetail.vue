@@ -29,7 +29,7 @@
             <h2>{{ shop.shopName }}</h2>
             <span class="sh-status" :class="shop.businessStatus === 'OPEN' ? 'open' : 'rest'">
               <span v-if="shop.businessStatus === 'OPEN'" class="sh-dot"></span>
-              {{ shop.businessStatus === 'OPEN' ? '营业中' : '休息中' }}
+              {{ shop.businessStatus === 'OPEN' ? '营业中' : '已打烊' }}
             </span>
           </div>
           <p class="sh-desc">{{ shop.description || '暂无简介' }}</p>
@@ -51,7 +51,7 @@
         <el-alert
           v-if="shop.businessStatus !== 'OPEN'"
           class="closed-tip"
-          title="店铺休息中，暂不能下单，可以先看看菜单"
+          title="店铺已打烊，暂不能下单，可以先看看菜单"
           type="info"
           :closable="false"
           show-icon
@@ -136,7 +136,7 @@
                     circle
                     :loading="addingId === product.id"
                     :disabled="!canOrder || (product.stock || 0) < 1"
-                    :title="canOrder ? '加入购物车' : '店铺休息中'"
+                    :title="canOrder ? '加入购物车' : '店铺已打烊'"
                     @click="handleAdd(product)"
                   >
                     <el-icon v-if="addingId !== product.id"><Plus /></el-icon>
@@ -283,7 +283,7 @@ const shopSales = computed(() =>
 
 const cartTip = computed(() => {
   if (!shop.value) return '金额以后端结算为准'
-  if (shop.value.businessStatus !== 'OPEN') return '店铺休息中，暂不能下单'
+  if (shop.value.businessStatus !== 'OPEN') return '店铺已打烊，暂不能下单'
   if (shop.value.deliveryEnabled) {
     return `另需配送费 ¥${formatMoney(shop.value.deliveryFee)} · 可选配送或自取`
   }

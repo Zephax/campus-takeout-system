@@ -106,7 +106,7 @@
 | `categoryId` | Long | 所属分类 id |
 | `name` | String | 菜品名称 |
 | `description` | String | 菜品介绍 |
-| `image` | String | 图片地址（dataURL 或文件地址） |
+| `image` | String | 图片地址（可填 `/images/products/...` 本地路径、外链 URL 或 Base64 dataURL，最长 2,000,000 字符） |
 | `spicyLevel` | Integer | 辣度：0 不辣（默认）1 微辣 2 中辣 3 超辣 |
 | `price` | BigDecimal | 价格 |
 | `stock` | Integer | 库存 |

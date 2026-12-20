@@ -15,6 +15,7 @@ import com.campus.takeout.merchant.menu.MenuTemplate;
 import com.campus.takeout.merchant.menu.MenuTemplateRegistry;
 import com.campus.takeout.product.entity.Product;
 import com.campus.takeout.product.mapper.ProductMapper;
+import com.campus.takeout.product.service.ProductImageCatalog;
 import com.campus.takeout.shop.entity.Shop;
 import com.campus.takeout.shop.mapper.ShopMapper;
 import org.springframework.stereotype.Service;
@@ -22,8 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -42,9 +41,6 @@ public class MerchantShopService {
 
     /** 新建菜品默认库存 */
     private static final int DEFAULT_STOCK = 100;
-
-    /** 占位图模板：{主色调}、{菜品名（URL 编码）} */
-    private static final String PLACEHOLDER_IMAGE = "https://placehold.co/300x300/%s?text=%s";
 
     private final MerchantMapper merchantMapper;
     private final ShopMapper shopMapper;
@@ -114,7 +110,7 @@ public class MerchantShopService {
                 product.setCategoryId(category.getId());
                 product.setName(productSeed.name());
                 product.setDescription(productSeed.description());
-                product.setImage(placeholderImage(template.getPalette(), productSeed.name()));
+                product.setImage(ProductImageCatalog.imageOf(productSeed.name()));
                 product.setPrice(productSeed.price());
                 product.setStock(DEFAULT_STOCK);
                 product.setSales(0);
@@ -230,10 +226,5 @@ public class MerchantShopService {
                 .eq(Shop::getMerchantId, merchant.getId())
                 .orderByAsc(Shop::getId));
         return shops.isEmpty() ? null : shops.get(0);
-    }
-
-    private static String placeholderImage(String palette, String productName) {
-        String encoded = URLEncoder.encode(productName, StandardCharsets.UTF_8).replace("+", "%20");
-        return String.format(PLACEHOLDER_IMAGE, palette, encoded);
     }
 }

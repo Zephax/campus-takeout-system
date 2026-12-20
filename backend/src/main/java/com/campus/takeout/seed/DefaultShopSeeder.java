@@ -47,8 +47,29 @@ public class DefaultShopSeeder implements ApplicationRunner {
     private static final String DEMO_PASSWORD_BCRYPT =
             "$2a$10$5dOEKn8KQUMTATg88K6QKeby4HAtMc0Ad9YrXtNoLNS9dr9mlLfpu";
 
-    /** 占位图模板：{配色}、{文字}，仅当 image 可访问时展示，如无法访问前端可留空 */
-    private static final String IMAGE_TEMPLATE = "https://placehold.co/300x300/%s?text=%s";
+    /** 本地美食图片路径（由前端 public 目录托管），与 docs/database.sql 演示菜品保持一致 */
+    private static final String IMG_SIGNATURE_HOT_POT = "/images/products/stir-fry/signature-spicy-hot-pot.webp";
+    private static final String IMG_TOMATO_HOT_POT = "/images/products/stir-fry/tomato-hot-pot.webp";
+    private static final String IMG_FISH_FRAGRANT_PORK_RICE = "/images/products/staples/fish-fragrant-pork-rice.webp";
+    private static final String IMG_POTATO_BEEF_RICE = "/images/products/staples/potato-beef-rice.webp";
+    private static final String IMG_LUNCHEON_MEAT_SIDE = "/images/products/stir-fry/luncheon-meat-side.webp";
+    private static final String IMG_LOTUS_ROOT_SIDE = "/images/products/stir-fry/lotus-root-side.webp";
+    private static final String IMG_ICED_SOUR_PLUM_DRINK = "/images/products/drinks/iced-sour-plum-drink.webp";
+    private static final String IMG_CHICKEN_ENERGY_SALAD = "/images/products/light-meals/chicken-energy-salad.webp";
+    private static final String IMG_AVOCADO_SHRIMP_SALAD = "/images/products/light-meals/avocado-shrimp-salad.webp";
+    private static final String IMG_ORANGE_JUICE = "/images/products/drinks/orange-juice.webp";
+    private static final String IMG_WATERMELON_JUICE = "/images/products/drinks/watermelon-juice.webp";
+    private static final String IMG_QUINOA_CHICKEN_BOWL = "/images/products/light-meals/quinoa-chicken-bowl.webp";
+    private static final String IMG_WHOLE_WHEAT_HAM_SANDWICH = "/images/products/light-meals/whole-wheat-ham-sandwich.webp";
+    private static final String IMG_ICED_AMERICANO = "/images/products/drinks/iced-americano.webp";
+    private static final String IMG_BEEF_NOODLES = "/images/products/noodles/beef-noodles.webp";
+    private static final String IMG_HEARTY_BRAISED_NOODLES = "/images/products/noodles/hearty-braised-noodles.webp";
+    private static final String IMG_TOMATO_EGG_NOODLE_RICE = "/images/products/noodles/tomato-egg-noodle-rice.webp";
+    private static final String IMG_ONION_PORK_STIR_FRIED_NOODLES = "/images/products/noodles/onion-pork-stir-fried-noodles.webp";
+    private static final String IMG_CHONGQING_NOODLES = "/images/products/noodles/chongqing-noodles.webp";
+    private static final String IMG_OIL_SPLASHED_NOODLES = "/images/products/noodles/oil-splashed-noodles.webp";
+    private static final String IMG_HOT_SOUR_GLASS_NOODLES = "/images/products/noodles/hot-sour-glass-noodles.webp";
+    private static final String IMG_ROUJIAMO = "/images/products/snacks/roujiamo.webp";
 
     private final UserMapper userMapper;
     private final MerchantMapper merchantMapper;
@@ -146,8 +167,7 @@ public class DefaultShopSeeder implements ApplicationRunner {
     }
 
     /** 菜品种子数据 */
-    private record ProductSeed(String name, String description, String palette, String text, String price,
-                               int spicyLevel) {
+    private record ProductSeed(String name, String description, String image, String price, int spicyLevel) {
 
         Product toEntity(Long shopId, Long categoryId) {
             Product product = new Product();
@@ -155,7 +175,7 @@ public class DefaultShopSeeder implements ApplicationRunner {
             product.setCategoryId(categoryId);
             product.setName(name);
             product.setDescription(description);
-            product.setImage(String.format(IMAGE_TEMPLATE, palette, text));
+            product.setImage(image);
             product.setPrice(new BigDecimal(price));
             product.setStock(100);
             product.setSales(0);
@@ -175,13 +195,13 @@ public class DefaultShopSeeder implements ApplicationRunner {
                             String deliveryFee, List<CategorySeed> categories) {
     }
 
-    private static ProductSeed p(String name, String description, String palette, String text, String price) {
-        return new ProductSeed(name, description, palette, text, price, 0);
+    private static ProductSeed p(String name, String description, String image, String price) {
+        return new ProductSeed(name, description, image, price, 0);
     }
 
-    private static ProductSeed p(String name, String description, String palette, String text, String price,
+    private static ProductSeed p(String name, String description, String image, String price,
                                  int spicyLevel) {
-        return new ProductSeed(name, description, palette, text, price, spicyLevel);
+        return new ProductSeed(name, description, image, price, spicyLevel);
     }
 
     private static CategorySeed c(String name, ProductSeed... products) {
@@ -194,47 +214,47 @@ public class DefaultShopSeeder implements ApplicationRunner {
                     Shop.STATUS_OPEN, "3.00",
                     List.of(
                             c("招牌香锅",
-                                    p("招牌麻辣香锅", "现炒现拌，荤素搭配，麻辣鲜香", "ff8a65/d84315", "Ma+La+Hotpot", "18.00", 3),
-                                    p("番茄香锅", "番茄酸甜汤底，不吃辣也过瘾", "ffccbc/dd2c00", "Tomato+Hotpot", "19.00")),
+                                    p("招牌麻辣香锅", "现炒现拌，荤素搭配，麻辣鲜香", IMG_SIGNATURE_HOT_POT, "18.00", 3),
+                                    p("番茄香锅", "番茄酸甜汤底，不吃辣也过瘾", IMG_TOMATO_HOT_POT, "19.00")),
                             c("盖浇饭",
-                                    p("鱼香肉丝盖浇饭", "酸辣开胃，肉丝滑嫩", "ffe0b2/e65100", "Yu+Xiang+Rice", "14.00", 1),
-                                    p("土豆牛肉盖浇饭", "大块牛肉配软糯土豆，饱腹首选", "ffcc80/ef6c00", "Beef+Rice", "15.00")),
+                                    p("鱼香肉丝盖浇饭", "酸辣开胃，肉丝滑嫩", IMG_FISH_FRAGRANT_PORK_RICE, "14.00", 1),
+                                    p("土豆牛肉盖浇饭", "大块牛肉配软糯土豆，饱腹首选", IMG_POTATO_BEEF_RICE, "15.00")),
                             c("香锅配菜",
-                                    p("午餐肉配菜", "酥香午餐肉，香锅好搭档", "f8bbd0/c2185b", "Luncheon+Meat", "8.00"),
-                                    p("藕片配菜", "脆爽藕片，入味下饭", "b3e5fc/0277bd", "Lotus+Root", "6.00")),
+                                    p("午餐肉配菜", "酥香午餐肉，香锅好搭档", IMG_LUNCHEON_MEAT_SIDE, "8.00"),
+                                    p("藕片配菜", "脆爽藕片，入味下饭", IMG_LOTUS_ROOT_SIDE, "6.00")),
                             c("饮品小吃",
-                                    p("冰镇酸梅汤", "酸甜冰爽，解辣神器", "aed581/33691e", "Sour+Plum+Drink", "5.00")))),
+                                    p("冰镇酸梅汤", "酸甜冰爽，解辣神器", IMG_ICED_SOUR_PLUM_DRINK, "5.00")))),
 
             new ShopSeed("merchant3", "宋轻食", "13800000023", "青禾轻食",
                     "青禾轻食·鲜果饮", "低脂轻食与鲜榨果汁，健康减脂好搭档", "三食堂 2 楼 208",
                     Shop.STATUS_CLOSED, "4.00",
                     List.of(
                             c("低脂沙拉",
-                                    p("鸡胸肉能量沙拉", "低脂鸡胸配新鲜蔬菜，轻盈一餐", "c8e6c9/2e7d32", "Chicken+Salad", "16.00"),
-                                    p("牛油果虾仁沙拉", "牛油果绵密，虾仁Q弹", "c5e1a5/558b2f", "Avocado+Salad", "22.00")),
+                                    p("鸡胸肉能量沙拉", "低脂鸡胸配新鲜蔬菜，轻盈一餐", IMG_CHICKEN_ENERGY_SALAD, "16.00"),
+                                    p("牛油果虾仁沙拉", "牛油果绵密，虾仁Q弹", IMG_AVOCADO_SHRIMP_SALAD, "22.00")),
                             c("鲜榨果汁",
-                                    p("鲜榨橙汁", "现榨橙汁，维C满满", "ffe0b2/f57c00", "Orange+Juice", "10.00"),
-                                    p("当季西瓜汁", "清甜多汁，解暑必备", "ef9a9a/c62828", "Watermelon+Juice", "8.00")),
+                                    p("鲜榨橙汁", "现榨橙汁，维C满满", IMG_ORANGE_JUICE, "10.00"),
+                                    p("当季西瓜汁", "清甜多汁，解暑必备", IMG_WATERMELON_JUICE, "8.00")),
                             c("谷物轻食",
-                                    p("藜麦鸡胸碗", "藜麦+鸡胸+时蔬，营养均衡", "dcedc8/33691e", "Quinoa+Bowl", "18.00"),
-                                    p("全麦火腿三明治", "全麦面包，低负担轻食", "ffe082/f57f17", "Sandwich", "12.00")),
+                                    p("藜麦鸡胸碗", "藜麦+鸡胸+时蔬，营养均衡", IMG_QUINOA_CHICKEN_BOWL, "18.00"),
+                                    p("全麦火腿三明治", "全麦面包，低负担轻食", IMG_WHOLE_WHEAT_HAM_SANDWICH, "12.00")),
                             c("咖啡茶饮",
-                                    p("冰美式", "现磨咖啡豆，冰爽提神", "d7ccc8/4e342e", "Iced+Americano", "9.00")))),
+                                    p("冰美式", "现磨咖啡豆，冰爽提神", IMG_ICED_AMERICANO, "9.00")))),
 
             new ShopSeed("merchant4", "郑师傅", "13800000034", "老陕面馆",
                     "老陕面馆·手工面", "手工拉面现拉现煮，面食小吃地道实惠", "商业街 12 号",
                     Shop.STATUS_OPEN, "2.00",
                     List.of(
                             c("手工面",
-                                    p("牛肉手工拉面", "大块牛肉，手工拉面筋道爽滑", "ffe0b2/e65100", "Beef+Noodle", "16.00"),
-                                    p("油泼扯面", "油泼辣子香而不燥，面宽有嚼劲", "ffcc80/ef6c00", "You+Po+Noodle", "12.00", 1),
-                                    p("滋补烩面", "浓汤烩面，配料丰富", "a5d6a7/2e7d32", "Hui+Noodle", "13.00")),
+                                    p("牛肉手工拉面", "大块牛肉，手工拉面筋道爽滑", IMG_BEEF_NOODLES, "16.00"),
+                                    p("油泼扯面", "油泼辣子香而不燥，面宽有嚼劲", IMG_OIL_SPLASHED_NOODLES, "12.00", 1),
+                                    p("滋补烩面", "浓汤烩面，配料丰富", IMG_HEARTY_BRAISED_NOODLES, "13.00")),
                             c("盖浇面",
-                                    p("番茄鸡蛋盖浇面", "家常经典，酸甜开胃", "ffe082/ff8f00", "Tomato+Egg+Noodle", "10.00"),
-                                    p("洋葱肉丝炒面", "锅气十足，酱香浓郁", "ffccbc/bf360c", "Stir+Fried+Noodle", "13.00")),
+                                    p("番茄鸡蛋盖浇面", "家常经典，酸甜开胃", IMG_TOMATO_EGG_NOODLE_RICE, "10.00"),
+                                    p("洋葱肉丝炒面", "锅气十足，酱香浓郁", IMG_ONION_PORK_STIR_FRIED_NOODLES, "13.00")),
                             c("陕味小面",
-                                    p("重庆小面", "麻辣鲜香，地道小面", "ef9a9a/b71c1c", "Chongqing+Noodle", "11.00", 2),
-                                    p("酸辣粉", "酸辣爽滑，红薯粉Q弹", "ce93d8/6a1b9a", "Sour+Spicy+Fen", "10.00", 2)),
+                                    p("重庆小面", "麻辣鲜香，地道小面", IMG_CHONGQING_NOODLES, "11.00", 2),
+                                    p("酸辣粉", "酸辣爽滑，红薯粉Q弹", IMG_HOT_SOUR_GLASS_NOODLES, "10.00", 2)),
                             c("特色小吃",
-                                    p("腊汁肉夹馍", "馍酥肉香，满口留香", "ffcc80/e65100", "Rou+Jia+Mo", "8.00")))));
+                                    p("腊汁肉夹馍", "馍酥肉香，满口留香", IMG_ROUJIAMO, "8.00")))));
 }

@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS product (
   category_id BIGINT         DEFAULT NULL COMMENT '关联 category.id',
   name        VARCHAR(100)  NOT NULL COMMENT '菜品名称',
   description VARCHAR(500)   DEFAULT NULL COMMENT '菜品介绍',
-  image       VARCHAR(255)   DEFAULT NULL COMMENT '图片地址',
+  image       LONGTEXT     NULL COMMENT '图片地址（URL 或 Base64 dataURL）',
   spicy_level TINYINT        NOT NULL DEFAULT 0 COMMENT '辣度：0不辣 1微辣 2中辣 3超辣',
   price       DECIMAL(10,2) NOT NULL COMMENT '价格',
   stock       INT           NOT NULL DEFAULT 0 COMMENT '库存',
@@ -169,7 +169,7 @@ CREATE TABLE IF NOT EXISTS order_item (
   order_id      BIGINT        NOT NULL COMMENT '关联 orders.id',
   product_id    BIGINT        NOT NULL COMMENT '关联 product.id',
   product_name  VARCHAR(100)  NOT NULL COMMENT '下单时商品名称快照',
-  product_image VARCHAR(255)   DEFAULT NULL COMMENT '下单时商品图片快照',
+  product_image LONGTEXT     NULL COMMENT '下单时商品图片快照（URL 或 Base64 dataURL）',
   price         DECIMAL(10,2) NOT NULL COMMENT '下单时单价快照',
   quantity      INT           NOT NULL COMMENT '数量',
   subtotal      DECIMAL(10,2) NOT NULL COMMENT '小计',
@@ -253,38 +253,38 @@ INSERT INTO category (shop_id, name, sort, status) VALUES
   (1, '小吃炸物', 6, 1);
 
 INSERT INTO product (shop_id, category_id, name, description, image, spicy_level, price, stock, sales, status) VALUES
-  (1, 1, '蛋炒饭',       '粒粒分明，鸡蛋香浓郁',       'https://placehold.co/300x300/fff3e0/d2691e?text=Egg+Fried+Rice',  0, 12.00, 100, 0, 1),
-  (1, 1, '牛肉面',       '大块牛肉，汤浓味美',         'https://placehold.co/300x300/fff3e0/d2691e?text=Beef+Noodles',   1, 15.00, 80,  0, 1),
-  (1, 2, '青椒肉丝',     '家常下饭小炒',               'https://placehold.co/300x300/fdecea/c62828?text=Pepper+Pork',    1, 16.00, 60,  0, 1),
-  (1, 2, '番茄炒蛋',     '酸甜可口，老少皆宜',         'https://placehold.co/300x300/fdecea/c62828?text=Tomato+Eggs',    0, 13.00, 70,  0, 1),
-  (1, 3, '柠檬水',       '清爽解腻',                   'https://placehold.co/300x300/e3f2fd/1565c0?text=Lemonade',       0, 5.00,  200, 0, 1);
+  (1, 1, '蛋炒饭',       '粒粒分明，鸡蛋香浓郁',       '/images/products/staples/egg-fried-rice.webp',    0, 12.00, 100, 0, 1),
+  (1, 1, '牛肉面',       '大块牛肉，汤浓味美',         '/images/products/noodles/beef-noodles.webp',      1, 15.00, 80,  0, 1),
+  (1, 2, '青椒肉丝',     '家常下饭小炒',               '/images/products/stir-fry/pepper-pork.webp',      1, 16.00, 60,  0, 1),
+  (1, 2, '番茄炒蛋',     '酸甜可口，老少皆宜',         '/images/products/stir-fry/tomato-eggs.webp',      0, 13.00, 70,  0, 1),
+  (1, 3, '柠檬水',       '清爽解腻',                   '/images/products/drinks/lemon-water.webp',        0, 5.00,  200, 0, 1);
 
 -- AI 演示数据：覆盖意图解析的口味/品类词（饭/面/粉/汤粥/沙拉/炸物、清淡/酸甜/香辣/软糯/酥脆），
 -- sales 非 0 便于推荐排序；仅新增，不改动上方既有数据。
 INSERT INTO product (shop_id, category_id, name, description, image, spicy_level, price, stock, sales, status) VALUES
   -- 主食
-  (1, 1, '香菇滑鸡饭',     '香菇滑鸡，米饭松软，咸鲜入味',        'https://placehold.co/300x300/fff3e0/d2691e?text=Mushroom+Chicken',   0, 14.00, 90,  320, 1),
-  (1, 1, '番茄牛肉面',     '番茄汤底，牛肉软烂，酸香开胃',        'https://placehold.co/300x300/fff3e0/d2691e?text=Tomato+Beef+Noodle', 0, 16.00, 70,  260, 1),
-  (1, 1, '老北京炸酱面',   '酱香浓郁，面条劲道，咸香适口',        'https://placehold.co/300x300/fff3e0/d2691e?text=Zha+Jiang+Mian',     0, 13.00, 80,  180, 1),
-  (1, 1, '牛肉米粉',       '汤浓粉滑，牛肉软烂，咸鲜暖胃',        'https://placehold.co/300x300/fff3e0/d2691e?text=Beef+Rice+Noodle',   1, 14.00, 85,  230, 1),
+  (1, 1, '香菇滑鸡饭',     '香菇滑鸡，米饭松软，咸鲜入味',        '/images/products/staples/shiitake-egg-rice.webp',    0, 14.00, 90,  320, 1),
+  (1, 1, '番茄牛肉面',     '番茄汤底，牛肉软烂，酸香开胃',        '/images/products/noodles/tomato-beef-noodles.webp',  0, 16.00, 70,  260, 1),
+  (1, 1, '老北京炸酱面',   '酱香浓郁，面条劲道，咸香适口',        '/images/products/noodles/beijing-fried-sauce-noodles.webp', 0, 13.00, 80,  180, 1),
+  (1, 1, '牛肉米粉',       '汤浓粉滑，牛肉软烂，咸鲜暖胃',        '/images/products/noodles/beef-rice-noodles.webp',    1, 14.00, 85,  230, 1),
   -- 小炒
-  (1, 2, '麻婆豆腐',       '麻辣鲜香，豆腐软嫩，下饭神器',        'https://placehold.co/300x300/fdecea/c62828?text=Mapo+Tofu',          3, 12.00, 100, 400, 1),
-  (1, 2, '宫保鸡丁',       '酸甜微辣，花生香脆，鸡肉滑嫩',        'https://placehold.co/300x300/fdecea/c62828?text=Kung+Pao+Chicken',   1, 18.00, 60,  350, 1),
-  (1, 2, '清炒时蔬',       '清淡少油，时令青菜，健康低脂',        'https://placehold.co/300x300/fdecea/c62828?text=Stir-fried+Veg',     0, 9.00,  120, 210, 1),
-  (1, 2, '糖醋里脊',       '外皮酥脆，酸甜可口，肉质软嫩',        'https://placehold.co/300x300/fdecea/c62828?text=Sweet+Sour+Pork',    0, 22.00, 50,  300, 1),
+  (1, 2, '麻婆豆腐',       '麻辣鲜香，豆腐软嫩，下饭神器',        '/images/products/stir-fry/mapo-tofu.webp',           3, 12.00, 100, 400, 1),
+  (1, 2, '宫保鸡丁',       '酸甜微辣，花生香脆，鸡肉滑嫩',        '/images/products/stir-fry/kung-pao-chicken.webp',    1, 18.00, 60,  350, 1),
+  (1, 2, '清炒时蔬',       '清淡少油，时令青菜，健康低脂',        '/images/products/stir-fry/stir-fried-vegetables.webp', 0, 9.00,  120, 210, 1),
+  (1, 2, '糖醋里脊',       '外皮酥脆，酸甜可口，肉质软嫩',        '/images/products/stir-fry/sweet-sour-pork.webp',     0, 22.00, 50,  300, 1),
   -- 饮品
-  (1, 3, '燕麦牛奶',       '燕麦醇香，口感丝滑，健康轻负担',      'https://placehold.co/300x300/e3f2fd/1565c0?text=Oat+Milk',           0, 8.00,  150, 150, 1),
-  (1, 3, '鲜榨橙汁',       '现榨橙汁，酸甜清爽，维C满满',         'https://placehold.co/300x300/e3f2fd/1565c0?text=Orange+Juice',      0, 10.00, 140, 140, 1),
+  (1, 3, '燕麦牛奶',       '燕麦醇香，口感丝滑，健康轻负担',      '/images/products/drinks/oat-milk.webp',             0, 8.00,  150, 150, 1),
+  (1, 3, '鲜榨橙汁',       '现榨橙汁，酸甜清爽，维C满满',         '/images/products/drinks/orange-juice.webp',          0, 10.00, 140, 140, 1),
   -- 汤粥
-  (1, 4, '皮蛋瘦肉粥',     '绵密软糯，咸鲜适口，暖胃养人',        'https://placehold.co/300x300/e8f5e9/2e7d32?text=Century+Egg+Congee', 0, 7.00,  160, 260, 1),
-  (1, 4, '番茄蛋花汤',     '酸甜开胃，蛋花滑嫩，清淡爽口',        'https://placehold.co/300x300/e8f5e9/2e7d32?text=Tomato+Egg+Soup',   0, 6.00,  180, 190, 1),
+  (1, 4, '皮蛋瘦肉粥',     '绵密软糯，咸鲜适口，暖胃养人',        '/images/products/staples/century-egg-pork-congee.webp', 0, 7.00,  160, 260, 1),
+  (1, 4, '番茄蛋花汤',     '酸甜开胃，蛋花滑嫩，清淡爽口',        '/images/products/stir-fry/tomato-egg-drop-soup.webp', 0, 6.00,  180, 190, 1),
   -- 沙拉轻食
-  (1, 5, '鸡胸肉沙拉',     '低脂鸡胸，新鲜蔬菜，减脂轻食',        'https://placehold.co/300x300/f1f8e9/558b2f?text=Chicken+Salad',     0, 16.00, 60,  170, 1),
-  (1, 5, '牛油果藜麦沙拉', '牛油果绵软，藜麦饱腹，健康轻食',      'https://placehold.co/300x300/f1f8e9/558b2f?text=Avocado+Quinoa',    0, 19.00, 40,  90,  1),
+  (1, 5, '鸡胸肉沙拉',     '低脂鸡胸，新鲜蔬菜，减脂轻食',        '/images/products/light-meals/chicken-breast-salad.webp', 0, 16.00, 60,  170, 1),
+  (1, 5, '牛油果藜麦沙拉', '牛油果绵软，藜麦饱腹，健康轻食',      '/images/products/light-meals/avocado-quinoa-salad.webp', 0, 19.00, 40,  90,  1),
   -- 小吃炸物
-  (1, 6, '香辣鸡排',       '外皮酥脆，香辣过瘾，现炸现卖',        'https://placehold.co/300x300/fffde7/f9a825?text=Spicy+Chicken',     2, 12.00, 90,  380, 1),
-  (1, 6, '脆皮炸鸡块',     '金黄酥脆，外酥里嫩，趁热最香',        'https://placehold.co/300x300/fffde7/f9a825?text=Crispy+Nuggets',    0, 15.00, 80,  320, 1),
-  (1, 6, '薯条',           '外脆内软，咸香可口，现炸现卖',        'https://placehold.co/300x300/fffde7/f9a825?text=French+Fries',      0, 8.00,  200, 200, 1);
+  (1, 6, '香辣鸡排',       '外皮酥脆，香辣过瘾，现炸现卖',        '/images/products/snacks/chicken-cutlet.webp',        2, 12.00, 90,  380, 1),
+  (1, 6, '脆皮炸鸡块',     '金黄酥脆，外酥里嫩，趁热最香',        '/images/products/snacks/crispy-fried-chicken-bites.webp', 0, 15.00, 80,  320, 1),
+  (1, 6, '薯条',           '外脆内软，咸香可口，现炸现卖',        '/images/products/snacks/fries.webp',                 0, 8.00,  200, 200, 1);
 
 -- ============================================================
 -- 版本升级脚本（V1 → V1.1：菜品新增辣度）
@@ -302,3 +302,14 @@ INSERT INTO product (shop_id, category_id, name, description, image, spicy_level
 -- ALTER TABLE merchant
 --   ADD COLUMN reject_reason VARCHAR(200) DEFAULT NULL COMMENT '最近一次驳回原因；REJECTED 时必填，通过审核时置空'
 --   AFTER audit_status;
+
+-- ============================================================
+-- 版本升级脚本（V1 → V1.3：商品图片支持 Base64 与本地图片路径）
+-- 说明：老库 product.image / order_item.product_image 为 VARCHAR(255)，
+--       无法保存商家端压缩后的 Base64 dataURL。请执行 docs/migrations/2026-12-20-product-images.sql
+--       完成列类型升级与演示菜品图片路径回填。
+-- ============================================================
+-- ALTER TABLE product
+--   MODIFY COLUMN image LONGTEXT NULL COMMENT '图片地址（URL 或 Base64 dataURL）';
+-- ALTER TABLE order_item
+--   MODIFY COLUMN product_image LONGTEXT NULL COMMENT '下单时商品图片快照（URL 或 Base64 dataURL）';

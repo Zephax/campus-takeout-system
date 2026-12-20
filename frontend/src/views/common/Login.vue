@@ -2,12 +2,21 @@
   <div class="auth-theme auth-page">
     <AuthBrand slogan="校园美食，即刻送达" />
 
-    <section class="form-panel">
+    <section class="form-panel" aria-label="登录">
       <div class="auth-card">
-        <div class="card-head">
-          <h1>欢迎回来</h1>
-          <p>登录福享送，开启校园美食体验</p>
+        <div class="mobile-brand" aria-hidden="true">
+          <img class="mobile-logo" :src="logoImg" alt="" />
+          <span class="mobile-brand-name">{{ SITE_NAME }}</span>
         </div>
+
+        <header class="card-head">
+          <p class="card-eyebrow">
+            <span class="eyebrow-rule" aria-hidden="true"></span>
+            WELCOME BACK
+          </p>
+          <h1>欢迎回来</h1>
+          <p class="card-sub">登录福享送，开启校园美食时光</p>
+        </header>
 
         <el-form
           ref="formRef"
@@ -38,23 +47,44 @@
               @keyup.enter="handleLogin"
             />
           </el-form-item>
-          <el-button type="primary" class="login-btn" size="large" :loading="loading" @click="handleLogin">
-            登录
+          <el-button
+            type="primary"
+            class="auth-submit login-btn"
+            size="large"
+            :loading="loading"
+            :aria-busy="loading"
+            @click="handleLogin"
+          >
+            {{ loading ? '登录中…' : '登录' }}
           </el-button>
         </el-form>
 
         <p class="link-line">还没有账号？<router-link class="link" to="/register">立即注册</router-link></p>
 
-        <el-divider class="sec-divider"><span>体验与演示</span></el-divider>
-
-        <!-- 演示账号快捷填充：次级折叠区，仅填充账号密码，仍需真实登录 -->
+        <!-- 辅助演示区：体验演示账号（填充表单）与项目演示入口（本地 Mock）保持独立 -->
         <div class="demo-zone">
-          <button type="button" class="demo-toggle" aria-expanded="showDemo" @click="showDemo = !showDemo">
-            <el-icon><ArrowDown v-if="showDemo" /><ArrowRight v-else /></el-icon>
-            <span>体验演示账号</span>
-          </button>
-          <transition name="fade">
-            <div v-if="showDemo" class="demo-body">
+          <p class="demo-label">体验与演示</p>
+          <div class="demo-actions">
+            <button
+              type="button"
+              class="demo-toggle"
+              :aria-expanded="showDemo"
+              aria-controls="demo-accounts"
+              @click="showDemo = !showDemo"
+            >
+              <span>体验演示账号</span>
+              <el-icon class="demo-chevron" :class="{ 'is-open': showDemo }" aria-hidden="true">
+                <ArrowDown />
+              </el-icon>
+            </button>
+            <button type="button" class="demo-entry" :disabled="loading" @click="handleDemo">
+              <span>项目演示入口</span>
+              <el-icon aria-hidden="true"><ArrowRight /></el-icon>
+            </button>
+          </div>
+
+          <transition name="demo-fade">
+            <div v-show="showDemo" id="demo-accounts" class="demo-body">
               <p class="demo-hint">点击填入账号密码，仍需点击「登录」完成真实认证</p>
               <div class="demo-chips">
                 <button
@@ -62,6 +92,7 @@
                   :key="account.username"
                   type="button"
                   class="demo-chip"
+                  :aria-label="`填入${account.role}演示账号 ${account.username}`"
                   @click="fillAccount(account.username)"
                 >
                   <span class="demo-role">{{ account.role }}</span>
@@ -70,13 +101,9 @@
               </div>
             </div>
           </transition>
-        </div>
 
-        <!-- 项目演示入口：本地 mock 演示，与快捷填充区分 -->
-        <button type="button" class="demo-entry" :disabled="loading" @click="handleDemo">
-          <span class="demo-entry-main">项目演示入口</span>
-          <span class="demo-entry-sub">无需连接后端 · 使用本地模拟数据</span>
-        </button>
+          <p class="demo-note">演示账号仅填充表单，需点击「登录」完成认证；项目演示入口使用本地模拟数据，无需连接后端。</p>
+        </div>
 
         <p class="card-foot">© 2026 {{ SITE_NAME }} · 校园外卖点餐系统</p>
       </div>
@@ -94,6 +121,7 @@ import { login } from '@/api/auth'
 import { setDemoMode } from '@/utils/demo'
 import { SITE_NAME } from '@/utils/constants'
 import AuthBrand from '@/components/common/AuthBrand.vue'
+import logoImg from '@/assets/logo.png'
 import '@/assets/auth.css'
 
 const router = useRouter()
@@ -121,6 +149,7 @@ const redirect = () => route.query.redirect || userStore.homePath
 function fillAccount(username) {
   form.username = username
   form.password = '123456'
+  formRef.value?.clearValidate(['username', 'password'])
 }
 
 async function handleLogin() {
@@ -157,206 +186,137 @@ function handleDemo() {
 </script>
 
 <style scoped>
-.auth-page {
-  display: flex;
-  min-height: 100%;
+/* —— 辅助演示区：低权重、不抢主表单焦点 —— */
+.demo-zone {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--a-line);
 }
-
-/* —— 右侧表单区 —— */
-.form-panel {
-  position: relative;
-  flex: 1;
-  min-width: 0;
+.demo-label {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.6px;
+  color: var(--a-text-3);
+}
+.demo-actions {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 36px 48px 36px 24px;
-  overflow-y: auto;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
 }
-.auth-card {
-  width: 400px;
-  max-width: 100%;
-  padding: 34px 34px 24px;
-  background: var(--a-card);
-  border: 1px solid var(--a-border);
-  border-radius: 20px;
-  box-shadow: 0 18px 44px rgba(184, 95, 43, 0.12);
-}
-.card-head {
-  margin-bottom: 22px;
-}
-.card-head h1 {
-  margin: 0;
-  font-size: 26px;
-  font-weight: 800;
-  color: var(--a-text);
-}
-.card-head p {
-  margin: 8px 0 0;
-  font-size: 14px;
-  color: var(--a-text-2);
-}
-.auth-form :deep(.el-form-item__label) {
-  color: var(--a-text);
-  font-weight: 600;
-}
-.login-btn {
-  width: 100%;
-  height: 46px;
-  margin-top: 6px;
-  border-radius: 12px;
-  font-size: 16px;
-}
-.link-line {
-  margin: 16px 0 0;
-  text-align: center;
-  font-size: 13px;
-  color: var(--a-text-2);
-}
-.link {
-  color: var(--a-primary-deep);
-  font-weight: 600;
-  text-decoration: none;
-}
-.link:hover {
-  text-decoration: underline;
-}
-
-.sec-divider {
-  margin: 20px 0 12px;
-}
-.sec-divider :deep(.el-divider__text) {
-  font-size: 12px;
-  color: var(--a-text-2);
-  background: #fff;
-  padding: 0 12px;
-}
-
-/* —— 演示账号快捷填充（次级） —— */
-.demo-zone {
-  margin-bottom: 12px;
-}
-.demo-toggle {
+.demo-toggle,
+.demo-entry {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   padding: 4px 2px;
   border: none;
+  border-radius: 4px;
   background: transparent;
-  color: var(--a-text-2);
+  font-family: inherit;
   font-size: 13px;
+  color: var(--a-text-3);
   cursor: pointer;
+  transition: color 0.2s ease, opacity 0.2s ease;
 }
-.demo-toggle:hover {
-  color: var(--a-primary-deep);
+.demo-toggle:hover,
+.demo-entry:hover:not(:disabled) {
+  color: var(--a-deep);
 }
+.demo-chevron {
+  font-size: 12px;
+  transition: transform 0.22s ease;
+}
+.demo-chevron.is-open {
+  transform: rotate(180deg);
+}
+.demo-entry {
+  font-weight: 600;
+  color: var(--a-deep);
+}
+.demo-entry .el-icon {
+  font-size: 12px;
+  transition: transform 0.2s ease;
+}
+.demo-entry:hover:not(:disabled) .el-icon {
+  transform: translateX(3px);
+}
+.demo-entry:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.demo-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--a-text-3);
+}
+
+/* —— 折叠的演示账号 —— */
 .demo-body {
-  margin-top: 8px;
+  margin-top: 12px;
 }
 .demo-hint {
   margin: 0 0 8px;
   font-size: 12px;
-  color: var(--a-text-2);
+  line-height: 1.6;
+  color: var(--a-text-3);
 }
 .demo-chips {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 .demo-chip {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  border: 1px solid var(--a-border);
-  border-radius: 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 10px;
+  border: 1px solid var(--a-line);
+  border-radius: 9px;
   background: #fffdfa;
+  font-family: inherit;
   text-align: left;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
 }
 .demo-chip:hover {
   border-color: var(--a-primary);
-  background: #fff6ee;
+  background: #fff7ef;
+  transform: translateY(-1px);
+}
+.demo-chip:active {
+  transform: translateY(0);
 }
 .demo-role {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--a-text-2);
-  flex-shrink: 0;
 }
 .demo-user {
+  font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 600;
   color: var(--a-text);
 }
 
-/* —— 项目演示入口（次级描边按钮） —— */
-.demo-entry {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  padding: 11px 12px;
-  border: 1px dashed var(--a-border);
-  border-radius: 12px;
-  background: #fffdfa;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-.demo-entry:hover:not(:disabled) {
-  border-color: var(--a-primary);
-  background: #fff6ee;
-}
-.demo-entry:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-.demo-entry-main {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--a-primary-deep);
-}
-.demo-entry-sub {
-  font-size: 12px;
-  color: var(--a-text-2);
-}
-
-.card-foot {
-  margin: 18px 0 0;
-  text-align: center;
-  font-size: 12px;
-  color: var(--a-text-2);
-}
-
 /* —— 折叠过渡 —— */
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
+.demo-fade-enter-active,
+.demo-fade-leave-active {
+  transition: opacity 0.24s ease, transform 0.24s ease;
 }
-.fade-enter-from,
-.fade-leave-to {
+.demo-fade-enter-from,
+.demo-fade-leave-to {
   opacity: 0;
+  transform: translateY(-4px);
 }
 
-/* —— 响应式 —— */
-@media (max-width: 1024px) {
-  .form-panel {
-    padding: 32px 28px 32px 16px;
-  }
-}
-@media (max-width: 767px) {
-  .auth-page {
-    flex-direction: column;
-  }
-  .form-panel {
-    padding: 24px 16px;
-    align-items: flex-start;
-  }
-  .auth-card {
-    width: 100%;
-    padding: 26px 22px 20px;
-    border-radius: 16px;
+@media (prefers-reduced-motion: reduce) {
+  .demo-chevron,
+  .demo-entry .el-icon {
+    transition: none;
   }
 }
 </style>

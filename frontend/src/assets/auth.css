@@ -1,72 +1,528 @@
 /* ============================================================
    福享送 · 登录/注册页主题（作用域：.auth-theme）
    ------------------------------------------------------------
-   《福享送_登录注册页面与演示入口_UI优化实施方案》3.1 品牌色板：
-   暖橙 #F28C45 / 深棕 #B85F2B / 暖米白 #FFF8F1 / 卡片白 #FFFFFF。
+   Warm Editorial：暖米白纸感 + 焦糖橙 + 大留白 + 精致排版。
    仅作用于登录/注册容器，不修改全局 base.css，避免影响商家端/管理端。
    ============================================================ */
 
 .auth-theme {
   --a-primary: #f28c45;
-  --a-primary-deep: #b85f2b;
-  --a-bg: #fff8f1;
+  --a-primary-hover: #e97f35;
+  --a-primary-active: #dd742b;
+  --a-deep: #9c542e;
+  --a-deep-soft: #b46b42;
+  --a-bg: #fff9f3;
+  --a-paper: #f7ecdf;
   --a-card: #ffffff;
-  --a-text: #3e3028;
-  --a-text-2: #8b7b70;
-  --a-border: #f0e2d6;
+  --a-field: #ffffff;
+  --a-text: #302820;
+  --a-text-2: #8d8176;
+  --a-text-3: #7a6e62;
+  --a-line: #f0e5da;
+  --a-line-strong: #e2d2c2;
+  --a-ink: #2b1709;
+  --a-error: #c0563b;
   --a-success: #4f8a65;
-  --a-warn: #d98a38;
 
-  /* Element Plus 主色局部覆盖 */
+  /* Element Plus 令牌局部覆盖 */
   --el-color-primary: #f28c45;
-  --el-color-primary-light-3: #f7ab72;
-  --el-color-primary-light-5: #fac7a0;
-  --el-color-primary-light-7: #fce2cd;
-  --el-color-primary-light-8: #fdefe1;
+  --el-color-primary-light-3: #f6a56d;
+  --el-color-primary-light-5: #f9c29c;
+  --el-color-primary-light-7: #fce0cc;
+  --el-color-primary-light-8: #fdeee2;
   --el-color-primary-light-9: #fef6ef;
-  --el-color-primary-dark-2: #b85f2b;
-  --el-text-color-primary: #3e3028;
-  --el-text-color-regular: #5a4a3e;
-  --el-text-color-secondary: #8b7b70;
-  --el-border-color-lighter: #f0e2d6;
+  --el-color-primary-dark-2: #9c542e;
+  --el-color-danger: #c0563b;
+  --el-color-error: #c0563b;
+  --el-text-color-primary: #302820;
+  --el-text-color-regular: #4f4339;
+  --el-text-color-secondary: #8d8176;
+  --el-text-color-placeholder: #b3a79b;
+  --el-border-color: #e2d2c2;
+  --el-border-color-light: #f0e5da;
+  --el-border-color-lighter: #f0e5da;
   --el-border-radius-base: 10px;
 
-  min-height: 100%;
-  background: var(--a-bg);
   color: var(--a-text);
+  background: var(--a-bg);
   font-family: inherit;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* —— 主按钮：品牌橙渐变 + 深棕文字（保证黄橙底对比度） —— */
-.auth-theme .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled) {
-  background: linear-gradient(135deg, #f28c45 0%, #e8792f 100%);
-  border-color: transparent;
-  color: #4a2410;
+/* —— 页面骨架：左品牌 55% / 右表单 45% —— */
+.auth-theme.auth-page {
+  display: grid;
+  grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+  min-height: 100%;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  background: var(--a-bg);
+}
+
+/* —— 注册页：表单更长，左右各半并在桌面端吸顶左侧品牌 —— */
+.auth-theme.auth-page--register {
+  grid-template-columns: minmax(0, 50fr) minmax(0, 50fr);
+  overflow-x: clip;
+}
+@media (min-width: 768px) {
+  .auth-theme.auth-page--register .auth-brand {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    height: 100dvh;
+  }
+}
+
+.auth-theme .form-panel {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px clamp(36px, 5.5vw, 84px);
+  background: var(--a-bg);
+}
+
+/* 右侧表单区不再使用白卡片，保持纸面上的呼吸感 */
+.auth-theme .auth-card {
+  width: 400px;
+  max-width: 100%;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  animation: authRise 0.38s cubic-bezier(0.22, 0.61, 0.36, 1) 0.06s both;
+}
+.auth-theme .auth-card--register {
+  width: 460px;
+}
+
+@keyframes authRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* —— 移动端表单顶部的小号品牌标识 —— */
+.auth-theme .mobile-brand {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 26px;
+}
+.auth-theme .mobile-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.auth-theme .mobile-brand-name {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  color: var(--a-text);
+}
+
+/* —— 标题区 —— */
+.auth-theme .card-head {
+  margin-bottom: 28px;
+}
+.auth-theme .card-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 12px;
+  font-family: var(--font-mono);
+  font-size: 10px;
   font-weight: 600;
-  box-shadow: 0 6px 16px rgba(242, 140, 69, 0.28);
+  letter-spacing: 2.2px;
+  color: var(--a-deep-soft);
 }
-.auth-theme .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled):hover {
-  background: linear-gradient(135deg, #f28c45 0%, #d96f28 100%);
-  box-shadow: 0 8px 20px rgba(242, 140, 69, 0.36);
+.auth-theme .eyebrow-rule {
+  width: 22px;
+  height: 1px;
+  background: var(--a-primary);
+  flex-shrink: 0;
+}
+.auth-theme .card-head h1 {
+  margin: 0;
+  font-size: clamp(28px, 2.6vw, 34px);
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  line-height: 1.25;
+  color: var(--a-text);
+}
+.auth-theme .card-sub {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--a-text-2);
 }
 
-/* —— 输入框聚焦：品牌色光圈 —— */
-.auth-theme .el-input__wrapper.is-focus,
-.auth-theme .el-textarea__inner:focus,
-.auth-theme .el-select__wrapper.is-focused {
-  box-shadow:
-    0 0 0 1px var(--a-primary) inset,
-    0 0 0 3px rgba(242, 140, 69, 0.22) !important;
+/* —— 表单 Label —— */
+.auth-theme .auth-form .el-form-item {
+  margin-bottom: 24px;
+}
+.auth-theme .auth-form .el-form-item__label {
+  height: auto;
+  margin-bottom: 7px;
+  padding: 0;
+  line-height: 1.4;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--a-text);
+}
+
+/* —— 输入框：统一高度 / 边框 / 圆角 / 聚焦态 —— */
+.auth-theme .el-input--large {
+  --el-input-height: 48px;
+  font-size: 15px;
 }
 .auth-theme .el-input__wrapper {
+  padding: 1px 14px;
   border-radius: 10px;
+  background-color: var(--a-field);
+  box-shadow: 0 0 0 1px var(--a-line) inset;
+  transition: box-shadow 0.22s ease, background-color 0.22s ease;
 }
-.auth-theme .el-radio-button__inner {
-  font-weight: 500;
+.auth-theme .el-input__wrapper:hover {
+  box-shadow: 0 0 0 1px var(--a-line-strong) inset;
+}
+.auth-theme .el-input__wrapper.is-focus {
+  background-color: #fff;
+  box-shadow:
+    0 0 0 1px var(--a-primary) inset,
+    0 0 0 4px rgba(242, 140, 69, 0.13) !important;
+}
+.auth-theme .el-input__inner {
+  color: var(--a-text);
+}
+.auth-theme .el-input__inner::placeholder {
+  color: #b3a79b;
+}
+.auth-theme .el-input__prefix,
+.auth-theme .el-input__suffix {
+  color: #a99b8e;
+  transition: color 0.22s ease;
+}
+.auth-theme .el-input__wrapper.is-focus .el-input__prefix {
+  color: var(--a-primary);
+}
+.auth-theme .el-textarea__inner,
+.auth-theme .el-select__wrapper {
+  border-radius: 10px;
+  background-color: var(--a-field);
+  box-shadow: 0 0 0 1px var(--a-line) inset;
 }
 
-/* —— 链接 —— */
-.auth-theme .el-link,
-.auth-theme a.auth-link {
-  color: var(--a-primary-deep);
+/* 校验错误：暖红提示，保持表单布局不跳动 */
+.auth-theme .el-form-item__error {
+  padding-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--a-error);
+}
+.auth-theme .el-form-item.is-error .el-input__wrapper {
+  box-shadow: 0 0 0 1px var(--a-error) inset;
+}
+.auth-theme .el-form-item.is-error .el-input__wrapper.is-focus {
+  box-shadow:
+    0 0 0 1px var(--a-error) inset,
+    0 0 0 4px rgba(192, 86, 59, 0.12) !important;
+}
+
+/* —— 主按钮：纯色品牌橙 + 深咖文字，无廉价渐变 ——
+   选择器需覆盖 base.css 的全局主按钮渐变规则，故保留 :not() 链提高优先级 */
+.auth-theme .el-button.auth-submit {
+  width: 100%;
+  height: 50px;
+  margin-top: 6px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  transition: background-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
+}
+.auth-theme .el-button--primary.auth-submit:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled) {
+  background: var(--a-primary);
+  border-color: transparent;
+  color: var(--a-ink);
+  box-shadow: 0 8px 18px -8px rgba(156, 84, 46, 0.45);
+}
+.auth-theme .el-button--primary.auth-submit:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled):hover,
+.auth-theme .el-button--primary.auth-submit:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled):focus-visible {
+  background: var(--a-primary-hover);
+  color: var(--a-ink);
+  filter: none;
+  transform: translateY(-1px);
+  box-shadow: 0 12px 22px -8px rgba(156, 84, 46, 0.5);
+}
+.auth-theme .el-button--primary.auth-submit:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled):active {
+  background: var(--a-primary-active);
+  color: var(--a-ink);
+  filter: none;
+  transform: translateY(0);
+  box-shadow: 0 6px 12px -6px rgba(156, 84, 46, 0.4);
+}
+.auth-theme .el-button.auth-submit:focus-visible {
+  outline: 2px solid var(--a-deep);
+  outline-offset: 2px;
+}
+.auth-theme .el-button.auth-submit.is-loading {
+  background: #f3a570;
+  border-color: transparent;
+  color: var(--a-ink);
+  filter: none;
+  transform: none;
+  box-shadow: none;
+  cursor: progress;
+}
+
+/* —— 注册页：两列分组，压缩长表单的纵向长度 —— */
+.auth-theme .form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+}
+.auth-theme .form-row--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.auth-theme .form-row > .el-form-item {
+  min-width: 0;
+}
+/* 预留错误提示的一行空间，避免与下一行标签贴得过近 */
+.auth-theme .auth-form.register-form .el-form-item {
+  margin-bottom: 28px;
+}
+.auth-theme .label-optional {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  color: var(--a-text-2);
+}
+
+/* —— 注册身份：分段式选择 —— */
+.auth-theme .role-picker {
+  width: 100%;
+}
+.auth-theme .role-group {
+  display: flex;
+  width: 100%;
+  padding: 4px;
+  border: 1px solid var(--a-line);
+  border-radius: 12px;
+  background: #f9f0e6;
+}
+.auth-theme .role-group .el-radio-button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.auth-theme .role-group .el-radio-button__inner {
+  width: 100%;
+  height: 54px;
+  padding: 0 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--a-text-2);
+  transition: background-color 0.22s ease, color 0.22s ease, box-shadow 0.22s ease;
+}
+.auth-theme .role-group .el-radio-button__inner:hover {
+  color: var(--a-deep);
+}
+.auth-theme .role-group .el-radio-button.is-disabled .el-radio-button__inner {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+.auth-theme .role-group .el-radio-button__original-radio:checked + .el-radio-button__inner {
+  background: #fff;
+  color: var(--a-deep);
+  box-shadow:
+    0 2px 8px -2px rgba(156, 84, 46, 0.22),
+    0 0 0 1px rgba(156, 84, 46, 0.08);
+}
+.auth-theme .role-group .el-radio-button__original-radio:focus-visible + .el-radio-button__inner {
+  outline: 2px solid var(--a-deep);
+  outline-offset: 2px;
+}
+.auth-theme .role-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1.2;
+}
+.auth-theme .role-title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+.auth-theme .role-en {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 1.6px;
+  color: var(--a-text-2);
+  transition: color 0.22s ease;
+}
+.auth-theme .el-radio-button__original-radio:checked + .el-radio-button__inner .role-en {
+  color: var(--a-deep-soft);
+}
+.auth-theme .role-hint {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--a-text-2);
+}
+
+/* —— 商家入驻信息分区 —— */
+.auth-theme .merchant-block {
+  margin-top: 2px;
+}
+.auth-theme .block-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--a-deep-soft);
+}
+.auth-theme .block-line {
+  flex: 1;
+  height: 1px;
+  background: rgba(156, 84, 46, 0.16);
+}
+.auth-theme .block-en {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 2px;
+  color: var(--a-text-2);
+}
+.auth-theme .merchant-reveal-enter-active,
+.auth-theme .merchant-reveal-leave-active {
+  transition: opacity 0.26s ease, transform 0.26s ease;
+}
+.auth-theme .merchant-reveal-enter-from,
+.auth-theme .merchant-reveal-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+/* —— 注册 / 返回登录文字链接 —— */
+.auth-theme .link-line {
+  margin: 20px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--a-text-2);
+}
+.auth-theme .link {
+  margin-left: 2px;
+  color: var(--a-deep);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(156, 84, 46, 0.35);
+  text-underline-offset: 4px;
+  transition: color 0.2s ease, text-decoration-color 0.2s ease;
+}
+.auth-theme .link:hover {
+  color: #7f4222;
+  text-decoration-color: currentColor;
+}
+.auth-theme .link:focus-visible {
+  outline: 2px solid var(--a-deep);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* —— 页脚 —— */
+.auth-theme .card-foot {
+  margin: 32px 0 0;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.3px;
+  color: var(--a-text-3);
+}
+
+/* 全局可见焦点（按钮 / 链接） */
+.auth-theme button:focus-visible,
+.auth-theme a:focus-visible {
+  outline: 2px solid var(--a-deep);
+  outline-offset: 2px;
+}
+
+/* —— 平板端：收缩左栏、放宽间距 —— */
+@media (max-width: 1100px) {
+  .auth-theme.auth-page {
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+  }
+  .auth-theme.auth-page--register {
+    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+  }
+  .auth-theme .form-panel {
+    padding: 40px clamp(24px, 4vw, 48px);
+  }
+}
+
+/* —— 窄屏：注册表单两列分组收回单列，避免输入区过窄 —— */
+@media (max-width: 899px) {
+  .auth-theme .form-row {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+  }
+}
+
+/* —— 手机端：上下布局，登录表单优先 —— */
+@media (max-width: 767px) {
+  .auth-theme.auth-page {
+    display: flex;
+    flex-direction: column;
+  }
+  .auth-theme .form-panel {
+    order: 1;
+    align-items: flex-start;
+    padding: 28px 20px 32px;
+  }
+  .auth-theme .auth-brand {
+    order: 2;
+  }
+  .auth-theme .auth-card {
+    width: 100%;
+  }
+  .auth-theme .mobile-brand {
+    display: inline-flex;
+  }
+  .auth-theme .card-head {
+    margin-bottom: 24px;
+  }
+  .auth-theme .auth-form .el-form-item {
+    margin-bottom: 22px;
+  }
+}
+
+/* —— 尊重系统「减少动态效果」设置 —— */
+@media (prefers-reduced-motion: reduce) {
+  .auth-theme *,
+  .auth-theme *::before,
+  .auth-theme *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

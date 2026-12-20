@@ -1,36 +1,46 @@
 <template>
-  <div class="page-container cart-page">
-    <div class="page-head">
+  <div class="s-page cart-page">
+    <div class="s-page-head">
       <div>
         <h2>购物车</h2>
-        <p class="sub">核对菜品与金额，选择配送方式后提交订单</p>
+        <p class="s-sub">共 {{ totalQuantity }} 件商品，核对菜品与金额后选择配送方式提交订单</p>
       </div>
-      <el-button :loading="loading" @click="loadCarts">刷新</el-button>
+      <div class="head-actions">
+        <el-button :loading="loading" @click="loadCarts">刷新</el-button>
+        <el-button v-if="carts.length" :loading="clearing" @click="handleClear">清空购物车</el-button>
+      </div>
     </div>
 
     <el-alert v-if="hint" class="hint" :title="hint" type="warning" :closable="false" show-icon />
 
-    <el-skeleton v-if="loading" :rows="6" animated class="skeleton" />
+    <div v-if="loading" class="s-skeleton">
+      <el-skeleton :rows="6" animated />
+    </div>
 
-    <el-empty v-else-if="!carts.length" description="购物车还是空的，去挑点好吃的吧">
+    <EmptyState v-else-if="!carts.length" emoji="🛒" title="购物车还是空的" description="去挑点好吃的吧">
       <el-button type="primary" @click="router.push('/student/home')">去逛店铺</el-button>
-    </el-empty>
+    </EmptyState>
 
-    <template v-else>
+    <div v-else id="cart-list" class="cart-list">
       <el-card
         v-for="cart in carts"
         :key="cart.cartId"
-        class="cart-card tech-card"
-        :class="{ highlight: highlightShopId && Number(highlightShopId) === Number(cart.shopId) }"
+        class="cart-card"
+        :class="{ highlight: highlightShopId && Number(highlightShopId) === Number(cart.shopId), unchecked: !isSelected(cart) }"
         shadow="never"
       >
         <template #header>
           <div class="card-head">
             <div class="shop">
+              <el-checkbox
+                :model-value="isSelected(cart)"
+                @change="(val) => (selected[cart.cartId] = val)"
+              />
               <span class="shop-name">{{ cart.shopName || '店铺' }}</span>
-              <el-tag size="small" :type="cart.businessStatus === 'OPEN' ? 'success' : 'info'">
+              <span class="sc-status" :class="cart.businessStatus === 'OPEN' ? 'open' : 'rest'">
+                <span v-if="cart.businessStatus === 'OPEN'" class="sc-dot"></span>
                 {{ cart.businessStatus === 'OPEN' ? '营业中' : '休息中' }}
-              </el-tag>
+              </span>
               <span class="count">共 {{ cart.totalQuantity }} 件</span>
             </div>
             <el-button link type="primary" @click="router.push(`/student/shop/${cart.shopId}`)">
@@ -41,19 +51,21 @@
 
         <div class="item-list">
           <div v-for="item in cart.items" :key="item.itemId" class="item">
-            <div class="thumb">{{ (item.productName || '?').slice(0, 1) }}</div>
+            <div class="thumb">
+              <el-image v-if="item.image" :src="item.image" fit="cover" class="thumb-img">
+                <template #error>
+                  <span class="thumb-text">{{ (item.productName || '?').slice(0, 1) }}</span>
+                </template>
+              </el-image>
+              <span v-else class="thumb-text">{{ (item.productName || '?').slice(0, 1) }}</span>
+            </div>
             <div class="info">
               <div class="name">
                 {{ item.productName }}
-                <el-tag
-                  v-if="item.spicyLevel > 0"
-                  size="small"
-                  :type="spicyOf(item.spicyLevel).type"
-                  effect="plain"
-                >
+                <span v-if="item.spicyLevel > 0" class="spicy" :class="'lv' + item.spicyLevel">
                   {{ spicyOf(item.spicyLevel).label }}
-                </el-tag>
-                <el-tag v-if="item.status !== 1" size="small" type="danger">已下架</el-tag>
+                </span>
+                <span v-if="item.status !== 1" class="off-tag">已下架</span>
               </div>
               <div class="unit mono">单价 ¥{{ formatMoney(item.price) }}</div>
             </div>
@@ -76,8 +88,6 @@
             </el-button>
           </div>
         </div>
-
-        <el-divider />
 
         <div class="checkout">
           <div class="options">
@@ -135,16 +145,35 @@
               size="large"
               class="submit"
               :loading="submitting === cart.cartId"
-              :disabled="!canSubmit(cart)"
+              :disabled="!canSubmit(cart) || !isSelected(cart)"
               @click="openConfirm(cart)"
             >
               提交订单
             </el-button>
-            <p class="summary-tip">金额由后端按最新价格与库存计算</p>
+            <p v-if="!isSelected(cart)" class="summary-tip warn">未勾选该店铺，暂不可提交</p>
+            <p v-else class="summary-tip">金额由后端按最新价格与库存计算</p>
           </div>
         </div>
       </el-card>
-    </template>
+    </div>
+
+    <!-- 底部结算栏：全选 / 合计 / 结算（整店结算，不改变现有下单接口） -->
+    <div v-if="carts.length && !loading" class="bottom-bar">
+      <el-checkbox v-model="allSelected" class="bb-check">全选</el-checkbox>
+      <div class="bb-info">
+        <span class="bb-count">已选 {{ selectedQuantity }} 件</span>
+        <span class="bb-total">合计 <span class="mono">¥{{ formatMoney(selectedTotal) }}</span></span>
+      </div>
+      <el-button
+        type="primary"
+        size="large"
+        class="bb-btn"
+        :disabled="!allSelected || clearing"
+        @click="handleBottomCheckout"
+      >
+        去结算
+      </el-button>
+    </div>
 
     <el-dialog v-model="confirmVisible" title="确认订单" width="440px">
       <!-- 使用下单前的快照渲染，避免提交后购物车刷新导致弹框闪空数据 -->
@@ -180,6 +209,7 @@
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import EmptyState from '@/components/student/EmptyState.vue'
 import { deleteCartItem, getCart, updateCartItem } from '@/api/cart'
 import { createOrder, DELIVERY_TYPE_TEXT } from '@/api/order'
 import { apiStatus } from '@/api/mock'
@@ -194,6 +224,8 @@ const checkouts = ref({})
 const loading = ref(true)
 const saving = reactive({})
 const submitting = ref('')
+const clearing = ref(false)
+const selected = reactive({})
 const confirmVisible = ref(false)
 const confirmSnapshot = ref(null)
 
@@ -235,6 +267,30 @@ function defaultCheckout(cart) {
   return { deliveryType, address: '', remark: '' }
 }
 
+/* —— 勾选逻辑：默认全选；后端按整店结算，取消勾选时禁止提交 —— */
+function isSelected(cart) {
+  return selected[cart.cartId] !== false
+}
+
+const allSelected = computed({
+  get: () => carts.value.length > 0 && carts.value.every((cart) => isSelected(cart)),
+  set: (val) => {
+    carts.value.forEach((cart) => {
+      selected[cart.cartId] = val
+    })
+  }
+})
+
+const totalQuantity = computed(() =>
+  carts.value.reduce((sum, cart) => sum + Number(cart.totalQuantity || 0), 0)
+)
+const selectedQuantity = computed(() =>
+  carts.value.filter(isSelected).reduce((sum, cart) => sum + Number(cart.totalQuantity || 0), 0)
+)
+const selectedTotal = computed(() =>
+  carts.value.filter(isSelected).reduce((sum, cart) => sum + payAmountOf(cart), 0)
+)
+
 async function loadCarts() {
   loading.value = true
   try {
@@ -243,6 +299,7 @@ async function loadCarts() {
     const nextCheckouts = {}
     views.forEach((cart) => {
       nextCheckouts[cart.cartId] = checkouts.value[cart.cartId] || defaultCheckout(cart)
+      if (selected[cart.cartId] === undefined) selected[cart.cartId] = true
     })
     // 先准备好结算表单再渲染列表，模板里可直接下标访问
     checkouts.value = nextCheckouts
@@ -271,6 +328,7 @@ function replaceCart(view) {
   if (!checkouts.value[view.cartId]) {
     checkouts.value[view.cartId] = defaultCheckout(view)
   }
+  if (selected[view.cartId] === undefined) selected[view.cartId] = true
 }
 
 async function handleQuantityChange(item, value, oldValue) {
@@ -305,8 +363,37 @@ async function handleRemove(item) {
     const view = await deleteCartItem(item.itemId)
     replaceCart(view)
     ElMessage.success('已删除')
+    window.dispatchEvent(new Event('cart-updated'))
   } catch (error) {
     // 错误提示已由 request.js / mock 层给出
+  }
+}
+
+async function handleClear() {
+  if (!carts.value.length || clearing.value) return
+  try {
+    await ElMessageBox.confirm('确定清空购物车中的全部商品吗？', '清空购物车', {
+      type: 'warning',
+      confirmButtonText: '清空',
+      cancelButtonText: '取消'
+    })
+  } catch (error) {
+    return
+  }
+  clearing.value = true
+  try {
+    for (const cart of carts.value) {
+      for (const item of cart.items || []) {
+        await deleteCartItem(item.itemId)
+      }
+    }
+    ElMessage.success('购物车已清空')
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  } finally {
+    clearing.value = false
+    await loadCarts()
+    window.dispatchEvent(new Event('cart-updated'))
   }
 }
 
@@ -332,6 +419,10 @@ function canSubmit(cart) {
 }
 
 function openConfirm(cart) {
+  if (!isSelected(cart)) {
+    ElMessage.warning('请先勾选该店铺')
+    return
+  }
   if (!canSubmit(cart)) {
     if (cart.businessStatus !== 'OPEN') {
       ElMessage.warning('店铺休息中，暂不能下单')
@@ -358,6 +449,21 @@ function openConfirm(cart) {
   confirmVisible.value = true
 }
 
+function handleBottomCheckout() {
+  if (!carts.value.length) return
+  if (!allSelected.value) {
+    ElMessage.warning('暂不支持部分结算，请勾选全部店铺或删除不需要的商品')
+    return
+  }
+  if (carts.value.length === 1) {
+    openConfirm(carts.value[0])
+    return
+  }
+  ElMessage.info('购物车包含多家店铺，请分别在各店铺卡片中提交订单')
+  const el = document.querySelector('#cart-list')
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
 async function submitOrder() {
   const snapshot = confirmSnapshot.value
   if (!snapshot || submitting.value) return
@@ -372,6 +478,7 @@ async function submitOrder() {
     })
     confirmVisible.value = false
     ElMessage.success(`下单成功，订单号 ${order.orderNo}`)
+    window.dispatchEvent(new Event('cart-updated'))
     await loadCarts()
     let goPay = false
     try {
@@ -402,28 +509,16 @@ onMounted(loadCarts)
 </script>
 
 <style scoped>
-.page-head {
+.head-actions {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-.page-head h2 {
-  margin: 0 0 6px;
-  font-size: 22px;
-}
-.sub {
-  margin: 0;
-  color: #909399;
-  font-size: 13px;
+  align-items: center;
+  gap: 8px;
 }
 .hint {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
-.skeleton {
-  padding: 16px;
-  background: #fff;
-  border-radius: 14px;
+.cart-list {
+  scroll-margin-top: 84px;
 }
 .cart-card {
   position: relative;
@@ -439,38 +534,69 @@ onMounted(loadCarts)
   top: 0;
   bottom: 0;
   width: 4px;
-  background: linear-gradient(180deg, #ffc300 0%, #ff7a00 100%);
+  background: linear-gradient(180deg, #ffb52e 0%, #ff8a24 100%);
   z-index: 1;
   pointer-events: none;
 }
 .cart-card.highlight {
-  border-color: var(--brand-primary);
-  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.14), var(--shadow-card);
+  border-color: var(--s-primary);
+  box-shadow: 0 0 0 3px rgba(255, 181, 46, 0.2), var(--s-shadow-card);
 }
+.cart-card.unchecked {
+  opacity: 0.72;
+}
+
 .card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
 }
 .shop {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
 }
 .shop-name {
   font-size: 16px;
+  font-weight: 700;
+  color: var(--s-text-primary);
+}
+.sc-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
   font-weight: 600;
 }
+.sc-status.open {
+  color: #2f9e44;
+  background: #e9f7ec;
+}
+.sc-status.rest {
+  color: var(--s-text-secondary);
+  background: #f1f1ee;
+}
+.sc-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2f9e44;
+}
 .count {
-  color: #909399;
+  color: var(--s-text-secondary);
   font-size: 12px;
 }
+
 .item {
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 12px 8px;
-  border-bottom: 1px solid #f2f3f5;
+  border-bottom: 1px solid #f4efe6;
   border-radius: 10px;
   transition: background 0.2s ease;
 }
@@ -482,16 +608,26 @@ onMounted(loadCarts)
   border-bottom: none;
 }
 .thumb {
-  width: 52px;
-  height: 52px;
-  border-radius: 8px;
-  background: #f0f2f5;
-  color: #a8abb2;
-  font-size: 20px;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fff3d6, #ffe2b0);
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
   flex-shrink: 0;
+  aspect-ratio: 1 / 1;
+}
+.thumb-img {
+  width: 100%;
+  height: 100%;
+}
+.thumb-text {
+  font-size: 22px;
+  font-weight: 800;
+  color: #e8a13a;
+  opacity: 0.85;
 }
 .info {
   flex: 1;
@@ -502,23 +638,53 @@ onMounted(loadCarts)
   font-weight: 600;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+  color: var(--s-text-primary);
+}
+.spicy {
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.spicy.lv1 {
+  color: #2f9e44;
+  background: #e9f7ec;
+}
+.spicy.lv2 {
+  color: #d97706;
+  background: #fef3e2;
+}
+.spicy.lv3 {
+  color: #dc2626;
+  background: #fdecec;
+}
+.off-tag {
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #dc2626;
+  background: #fdecec;
 }
 .unit {
   margin-top: 4px;
-  color: #909399;
+  color: var(--s-text-secondary);
   font-size: 12px;
 }
 .subtotal {
   width: 90px;
   text-align: right;
-  color: #f56c6c;
-  font-weight: 600;
+  color: var(--s-orange);
+  font-weight: 700;
 }
 .checkout {
   display: flex;
   gap: 24px;
   flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px dashed var(--s-border);
 }
 .options {
   flex: 1;
@@ -534,7 +700,7 @@ onMounted(loadCarts)
 }
 .label {
   width: 68px;
-  color: #606266;
+  color: var(--s-text-secondary);
   font-size: 13px;
   flex-shrink: 0;
 }
@@ -542,38 +708,38 @@ onMounted(loadCarts)
   max-width: 420px;
 }
 .tip {
-  color: #909399;
+  color: var(--s-text-secondary);
   font-size: 12px;
 }
 .tip.danger {
-  color: #f56c6c;
+  color: #dc2626;
 }
 .summary {
   width: 270px;
   padding: 16px 18px;
-  background: linear-gradient(180deg, #fffbf5 0%, #fff3e3 100%);
-  border: 1px solid #ffe3c2;
+  background: var(--s-bg-cream);
+  border: 1px solid #f7e3b8;
   border-radius: 14px;
-  box-shadow: 0 8px 22px rgba(255, 122, 0, 0.12);
+  box-shadow: 0 6px 18px rgba(113, 59, 32, 0.06);
 }
 .line {
   display: flex;
   justify-content: space-between;
   margin-bottom: 8px;
-  color: #606266;
+  color: var(--s-text-secondary);
   font-size: 13px;
 }
 .line.total {
   margin: 12px 0;
   padding-top: 10px;
-  border-top: 1px dashed #dcdfe6;
-  color: #303133;
+  border-top: 1px dashed #e3d2b8;
+  color: var(--s-text-primary);
   font-size: 14px;
 }
 .pay {
-  color: var(--brand-price);
+  color: var(--s-orange);
   font-size: 24px;
-  font-weight: 700;
+  font-weight: 800;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
@@ -582,13 +748,93 @@ onMounted(loadCarts)
 }
 .summary-tip {
   margin: 8px 0 0;
-  color: #98a1b3;
+  color: var(--s-text-muted);
   font-size: 12px;
   text-align: center;
 }
+.summary-tip.warn {
+  color: var(--s-orange);
+}
 .confirm-tip {
   margin: 12px 0 0;
-  color: #909399;
+  color: var(--s-text-secondary);
   font-size: 12px;
+}
+
+/* —— 底部结算栏 —— */
+.bottom-bar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 18px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--s-border);
+  border-radius: var(--s-radius-lg);
+  box-shadow: 0 10px 28px rgba(113, 59, 32, 0.14);
+}
+.bb-check {
+  flex-shrink: 0;
+}
+.bb-info {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 16px;
+  min-width: 0;
+}
+.bb-count {
+  color: var(--s-text-secondary);
+  font-size: 13px;
+}
+.bb-total {
+  color: var(--s-text-primary);
+  font-size: 14px;
+}
+.bb-total .mono {
+  color: var(--s-orange);
+  font-size: 22px;
+  font-weight: 800;
+}
+.bb-btn {
+  flex-shrink: 0;
+  min-width: 120px;
+  height: 44px;
+  border-radius: 999px;
+}
+
+@media (max-width: 768px) {
+  .checkout {
+    gap: 14px;
+  }
+  .summary {
+    width: 100%;
+  }
+  .bottom-bar {
+    bottom: calc(70px + env(safe-area-inset-bottom));
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .bb-btn {
+    min-width: 96px;
+    height: 40px;
+  }
+  .bb-count {
+    display: none;
+  }
+  .bb-total .mono {
+    font-size: 19px;
+  }
+  .item {
+    flex-wrap: wrap;
+  }
+  .subtotal {
+    width: auto;
+  }
 }
 </style>

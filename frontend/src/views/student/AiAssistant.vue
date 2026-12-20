@@ -1,14 +1,17 @@
 <template>
-  <div class="page-container ai-page">
-    <div class="page-head">
-      <div>
-        <h2>AI 点餐助手</h2>
-        <p class="sub">告诉我预算、口味和想吃的类型，我帮你从在售菜品里挑</p>
+  <div class="s-page ai-page">
+    <!-- 顶部：品牌标识 + 功能说明 + 店铺范围 + 新建对话 -->
+    <div class="ai-hero">
+      <div class="ai-hero-main">
+        <img class="ai-logo" :src="logoImg" alt="福享送" />
+        <div class="ai-hero-text">
+          <h2>福享送 AI 点餐助手</h2>
+          <p>告诉我预算、口味和想吃的类型，我帮你从在售菜品里挑</p>
+        </div>
       </div>
-      <div class="head-right">
+      <div class="ai-hero-tools">
         <el-select
           v-model="shopId"
-          size="small"
           clearable
           placeholder="全部营业店铺"
           class="shop-select"
@@ -21,45 +24,67 @@
             :value="shop.id"
           />
         </el-select>
-        <el-button link type="primary" @click="resetChat">重新开始</el-button>
+        <el-button type="primary" round @click="resetChat">
+          <el-icon><Plus /></el-icon>
+          <span>新建对话</span>
+        </el-button>
       </div>
     </div>
 
     <el-alert v-if="hint" class="hint" :title="hint" type="warning" :closable="false" show-icon />
 
-    <el-card class="chat-card" shadow="never">
+    <div class="chat-card s-card">
       <div ref="scrollRef" class="messages">
+        <!-- 欢迎区 -->
+        <div v-if="messages.length === 0" class="welcome">
+          <div class="welcome-emoji">🍽️</div>
+          <h3>今天想吃点什么？</h3>
+          <p>告诉我你的预算和口味，我来帮你推荐。</p>
+          <div class="welcome-prompts">
+            <button
+              v-for="prompt in quickPrompts"
+              :key="prompt"
+              type="button"
+              class="welcome-prompt"
+              @click="send(prompt)"
+            >
+              {{ prompt }}
+            </button>
+          </div>
+        </div>
+
+        <!-- 消息列表：用户 / AI 气泡区分 -->
         <div v-for="(message, index) in messages" :key="index" class="msg" :class="message.role">
-          <div class="avatar">{{ message.role === 'user' ? '我' : 'AI' }}</div>
+          <div class="avatar">
+            <img v-if="message.role !== 'user'" class="avatar-img" :src="logoImg" alt="AI" />
+            <span v-else>我</span>
+          </div>
           <div class="bubble" :class="{ typing: message.streaming }">
             <div class="text">
               {{ message.text || (message.streaming ? '正在为你挑选...' : '') }}
             </div>
+
+            <!-- 推荐商品卡片：真实商品 + 推荐理由 + 加入购物车 -->
             <div v-if="message.products && message.products.length" class="rec-list">
               <div v-for="product in message.products" :key="product.id" class="rec">
-                <el-image
-                  v-if="product.image"
-                  class="rec-img"
-                  :src="product.image"
-                  fit="cover"
-                  @error="hideRecImage(product)"
-                />
+                <div class="rec-thumb">
+                  <el-image v-if="product.image" class="rec-img" :src="product.image" fit="cover">
+                    <template #error>
+                      <span class="rec-letter">{{ (product.name || '菜').slice(0, 1) }}</span>
+                    </template>
+                  </el-image>
+                  <span v-else class="rec-letter">{{ (product.name || '菜').slice(0, 1) }}</span>
+                </div>
                 <div class="rec-main">
                   <div class="rec-name">
                     {{ product.name }}
-                    <el-tag
-                      v-if="product.spicyLevel > 0"
-                      size="small"
-                      :type="spicyOf(product.spicyLevel).type"
-                      effect="plain"
-                      class="rec-spicy"
-                    >
+                    <span v-if="product.spicyLevel > 0" class="spicy" :class="'lv' + product.spicyLevel">
                       {{ spicyOf(product.spicyLevel).label }}
-                    </el-tag>
+                    </span>
                     <span v-if="product.shopName" class="rec-shop">{{ product.shopName }}</span>
                   </div>
                   <div v-if="product.rating" class="rec-rating">
-                    ★{{ formatRating(product.rating) }} · {{ product.reviewCount }} 条评价
+                    ★ {{ formatRating(product.rating) }} · {{ product.reviewCount }} 条评价
                   </div>
                   <div class="rec-desc">{{ product.reason || product.description || '推荐菜品' }}</div>
                 </div>
@@ -68,7 +93,6 @@
                   <el-button
                     size="small"
                     type="primary"
-                    plain
                     :loading="addingId === product.id"
                     @click="addToCart(product)"
                   >
@@ -77,33 +101,38 @@
                 </div>
               </div>
             </div>
+
+            <!-- 澄清追问时的快捷选项 -->
             <div v-if="message.clarify" class="clarify-chips">
-              <el-tag
+              <button
                 v-for="prompt in quickPrompts"
                 :key="prompt"
-                class="quick-tag"
-                effect="plain"
+                type="button"
+                class="mini-prompt"
                 @click="send(prompt)"
               >
                 {{ prompt }}
-              </el-tag>
+              </button>
             </div>
           </div>
         </div>
       </div>
 
+      <!-- 快捷问题 -->
       <div class="quick">
-        <el-tag
+        <span class="quick-label">快捷提问：</span>
+        <button
           v-for="prompt in quickPrompts"
           :key="prompt"
-          class="quick-tag"
-          effect="plain"
+          type="button"
+          class="mini-prompt"
           @click="send(prompt)"
         >
           {{ prompt }}
-        </el-tag>
+        </button>
       </div>
 
+      <!-- 输入区 -->
       <div class="input-area">
         <el-input
           v-model="input"
@@ -114,11 +143,12 @@
           placeholder="例如：20 元以内，不要辣，想吃米饭"
           @keydown.enter.exact.prevent="send()"
         />
-        <el-button type="primary" :loading="sending" :disabled="!input.trim()" @click="send()">
+        <el-button type="primary" size="large" class="send-btn" :loading="sending" :disabled="!input.trim()" @click="send()">
           发送
         </el-button>
       </div>
-    </el-card>
+      <p class="input-hint">按 Enter 发送 · 最多 200 字 · 推荐结果均来自真实在售菜品，确认后才会加入购物车</p>
+    </div>
   </div>
 </template>
 
@@ -131,11 +161,9 @@ import { addCartItem } from '@/api/cart'
 import { apiStatus } from '@/api/mock'
 import { isDemoMode } from '@/utils/demo'
 import { formatMoney } from '@/utils/format'
+import logoImg from '@/assets/logo.png'
 
-const GREETING =
-  '你好，我是 AI 点餐助手。可以告诉我预算（如“20 元以内”）、口味（“不要辣”“清淡”），或者直接说想吃什么，我会从在售菜品里帮你挑。'
-
-const messages = ref([{ role: 'assistant', text: GREETING, products: [] }])
+const messages = ref([])
 const input = ref('')
 const sending = ref(false)
 const addingId = ref(0)
@@ -149,7 +177,13 @@ function genSessionId() {
   return crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`
 }
 
-const quickPrompts = ['20 元以内', '不要辣，想吃米饭', '来一份轻食沙拉', '推荐点饮品']
+const quickPrompts = [
+  '20 元以内吃什么？',
+  '今天想吃点米饭。',
+  '推荐不辣的美食。',
+  '想喝一杯奶茶。',
+  '帮我搭配一顿午餐。'
+]
 
 const hint = computed(() => {
   if (isDemoMode()) return '演示模式：未调用 AI 接口，当前使用本地规则推荐'
@@ -184,11 +218,6 @@ function normalizeProducts(result) {
       quantity: item.quantity || 1
     }))
     .filter((item) => item.id)
-}
-
-/** 图片加载失败时隐藏该图，避免破版 */
-function hideRecImage(product) {
-  product.image = ''
 }
 
 /** 评分展示：后端返回 4.7 这类一位小数 */
@@ -292,6 +321,7 @@ async function addToCart(product) {
     // 按意图数量加购：如「两份米饭」一次加入两件
     await addCartItem({ productId: product.id, quantity: product.quantity || 1 })
     ElMessage.success(`已加入购物车：${product.name}`)
+    window.dispatchEvent(new Event('cart-updated'))
   } catch (error) {
     // 错误提示已由 request.js / mock 层给出
   } finally {
@@ -300,7 +330,7 @@ async function addToCart(product) {
 }
 
 function resetChat() {
-  messages.value = [{ role: 'assistant', text: GREETING, products: [] }]
+  messages.value = []
   input.value = ''
   sessionId.value = genSessionId()
 }
@@ -356,45 +386,130 @@ onMounted(loadShopOptions)
 </script>
 
 <style scoped>
-.page-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-.page-head h2 {
-  margin: 0 0 6px;
-  font-size: 22px;
-}
-.head-right {
+/* —— 顶部品牌区 —— */
+.ai-hero {
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: var(--s-radius-lg);
+  background: linear-gradient(120deg, #fff8e8 0%, #ffedc4 100%);
+  border: 1px solid #f7e0a8;
+}
+.ai-hero-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.ai-logo {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(113, 59, 32, 0.18);
+}
+.ai-hero-text h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  color: var(--s-brown);
+  letter-spacing: 0.5px;
+}
+.ai-hero-text p {
+  margin: 5px 0 0;
+  font-size: 13px;
+  color: #9a6a44;
+}
+.ai-hero-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .shop-select {
   width: 190px;
 }
-.sub {
-  margin: 0;
-  color: #909399;
-  font-size: 13px;
-}
 .hint {
-  margin-bottom: 12px;
+  margin-top: 12px;
 }
-.chat-card :deep(.el-card__body) {
+
+/* —— 聊天卡片 —— */
+.chat-card {
+  margin-top: 14px;
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 260px);
-  min-height: 420px;
-  padding: 0;
+  height: calc(100vh - 300px);
+  min-height: 460px;
+  overflow: hidden;
 }
 .messages {
   flex: 1;
   overflow-y: auto;
-  padding: 16px 20px;
-  background: #faf9f7;
+  padding: 20px 22px;
+  background: #fdfcf9;
 }
+
+/* —— 欢迎区 —— */
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 36px 16px 20px;
+}
+.welcome-emoji {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--s-bg-cream);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  box-shadow: 0 6px 16px rgba(113, 59, 32, 0.08);
+}
+.welcome h3 {
+  margin: 16px 0 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--s-text-primary);
+}
+.welcome p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--s-text-secondary);
+}
+.welcome-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 20px;
+  max-width: 560px;
+}
+.welcome-prompt {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid #f7e0a8;
+  background: var(--s-bg-cream);
+  color: var(--s-brown);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.welcome-prompt:hover {
+  border-color: var(--s-primary);
+  background: #fff;
+  color: var(--s-orange);
+  box-shadow: 0 4px 12px rgba(255, 138, 36, 0.16);
+}
+
+/* —— 消息气泡 —— */
 .msg {
   display: flex;
   gap: 10px;
@@ -407,54 +522,60 @@ onMounted(loadShopOptions)
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #00e5ff, #2d7df6);
+  background: #fff;
+  border: 1px solid var(--s-border);
   color: #fff;
   font-size: 13px;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow:
-    0 0 0 3px rgba(0, 229, 255, 0.16),
-    0 0 14px rgba(0, 229, 255, 0.45);
+  overflow: hidden;
+}
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .msg.user .avatar {
-  background: var(--grad-brand);
-  box-shadow:
-    0 0 0 3px rgba(255, 138, 0, 0.16),
-    0 0 14px rgba(255, 138, 0, 0.35);
+  background: linear-gradient(135deg, #ffd36a, #ff8a24);
+  border-color: transparent;
 }
 .bubble {
   max-width: 76%;
   padding: 10px 14px;
   background: #fff;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--s-border);
   border-radius: 14px;
   font-size: 14px;
   line-height: 1.6;
-  box-shadow: 0 2px 8px rgba(120, 80, 20, 0.05);
+  color: var(--s-text-primary);
+  box-shadow: 0 2px 8px rgba(113, 59, 32, 0.05);
 }
-/* AI 气泡：浅灰底、靠头像一侧小圆角 */
+/* AI 气泡：浅暖灰底、靠头像一侧小圆角 */
 .msg.assistant .bubble {
-  background: #f6f7f9;
-  border-color: #eceef2;
+  background: #f7f4ee;
+  border-color: #efe7d9;
   border-top-left-radius: 4px;
 }
-/* 用户气泡：橙黄渐变 + 白字 */
+/* 用户气泡：品牌渐变 + 白字 */
 .msg.user .bubble {
-  background: var(--grad-brand);
+  background: linear-gradient(135deg, #ffb52e, #ff8a24);
   border-color: transparent;
   color: #fff;
   border-top-right-radius: 4px;
-  box-shadow: 0 6px 16px rgba(255, 122, 0, 0.28);
+  box-shadow: 0 6px 16px rgba(255, 138, 36, 0.26);
 }
 .msg.assistant .bubble.typing {
-  color: #909399;
+  color: var(--s-text-secondary);
 }
 .text {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* —— 推荐商品卡片 —— */
 .rec-list {
   margin-top: 10px;
   display: flex;
@@ -466,21 +587,99 @@ onMounted(loadShopOptions)
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 10px;
-  background: #fffbf5;
-  border: 1px solid #ffe8cc;
-  border-radius: 10px;
+  padding: 10px;
+  background: #fff;
+  border: 1px solid #f7e3b8;
+  border-radius: 12px;
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 .rec:hover {
-  border-color: #ffc27a;
-  box-shadow: 0 4px 14px rgba(255, 122, 0, 0.12);
+  border-color: #ffd58a;
+  box-shadow: 0 4px 14px rgba(255, 138, 36, 0.12);
 }
-.rec-img {
+.rec-thumb {
   width: 56px;
   height: 56px;
-  border-radius: 8px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fff3d6, #ffe2b0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
   flex-shrink: 0;
+  aspect-ratio: 1 / 1;
+}
+.rec-img {
+  width: 100%;
+  height: 100%;
+}
+.rec-letter {
+  font-size: 22px;
+  font-weight: 800;
+  color: #e8a13a;
+  opacity: 0.85;
+}
+.rec-main {
+  min-width: 0;
+  flex: 1;
+}
+.rec-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--s-text-primary);
+}
+.spicy {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.spicy.lv1 {
+  color: #2f9e44;
+  background: #e9f7ec;
+}
+.spicy.lv2 {
+  color: #d97706;
+  background: #fef3e2;
+}
+.spicy.lv3 {
+  color: #dc2626;
+  background: #fdecec;
+}
+.rec-shop {
+  margin-left: 4px;
+  color: var(--s-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+}
+.rec-rating {
+  margin-top: 2px;
+  color: var(--s-orange);
+  font-size: 12px;
+  font-weight: 600;
+}
+.rec-desc {
+  margin-top: 2px;
+  color: var(--s-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.rec-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.rec-price {
+  color: var(--s-orange);
+  font-weight: 800;
+  font-size: 15px;
 }
 .clarify-chips {
   margin-top: 10px;
@@ -488,79 +687,95 @@ onMounted(loadShopOptions)
   gap: 8px;
   flex-wrap: wrap;
 }
-.rec-main {
-  min-width: 0;
-}
-.rec-name {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
-  font-weight: 600;
-  font-size: 13px;
-}
-.rec-spicy {
-  flex-shrink: 0;
-}
-.rec-shop {
-  margin-left: 6px;
-  color: #909399;
-  font-size: 12px;
-  font-weight: 400;
-}
-.rec-rating {
-  margin-top: 2px;
-  color: #f7ba2a;
-  font-size: 12px;
-}
-.rec-desc {
-  margin-top: 2px;
-  color: #909399;
-  font-size: 12px;
-}
-.rec-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-.rec-price {
-  color: var(--brand-price);
-  font-weight: 600;
-}
+
+/* —— 快捷提问 —— */
 .quick {
   display: flex;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
   padding: 10px 20px 0;
+  border-top: 1px solid var(--s-border);
 }
-.quick-tag {
+.quick-label {
+  font-size: 12px;
+  color: var(--s-text-muted);
+}
+.mini-prompt {
   cursor: pointer;
+  padding: 4px 13px;
   border-radius: 999px;
-  padding: 4px 14px;
-  background: #fff8f0;
-  border-color: #ffd8a8;
-  color: var(--brand-primary-strong);
+  background: var(--s-bg-cream);
+  border: 1px solid #f7e0a8;
+  color: var(--s-brown);
+  font-size: 12px;
+  font-weight: 600;
   transition: all 0.2s ease;
 }
-.quick-tag:hover {
-  background: #fff1e0;
-  border-color: var(--brand-primary);
-  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.12);
+.mini-prompt:hover {
+  background: #fff;
+  border-color: var(--s-primary);
+  color: var(--s-orange);
+  box-shadow: 0 0 0 3px rgba(255, 181, 46, 0.16);
 }
-/* 底部输入栏：白底轻阴影 */
+
+/* —— 输入区 —— */
 .input-area {
   display: flex;
   gap: 12px;
   align-items: flex-end;
-  margin: 10px 12px 12px;
+  margin: 10px 14px 6px;
   padding: 10px 14px;
   border-radius: 14px;
   background: #fff;
-  border: 1px solid var(--border-color);
-  box-shadow: 0 4px 16px rgba(120, 80, 20, 0.07);
+  border: 1px solid var(--s-border);
+  box-shadow: 0 4px 16px rgba(113, 59, 32, 0.07);
 }
 .input-area .el-textarea {
   flex: 1;
+}
+.send-btn {
+  flex-shrink: 0;
+  min-width: 92px;
+  height: 44px;
+  border-radius: 12px;
+}
+.input-hint {
+  margin: 0 0 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--s-text-muted);
+}
+
+@media (max-width: 768px) {
+  .ai-hero-tools {
+    width: 100%;
+  }
+  .shop-select {
+    flex: 1;
+    width: auto;
+  }
+  .chat-card {
+    height: calc(100vh - 280px);
+    min-height: 420px;
+  }
+  .messages {
+    padding: 14px;
+  }
+  .bubble {
+    max-width: 86%;
+  }
+  .rec {
+    flex-wrap: wrap;
+  }
+  .rec-right {
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .quick {
+    padding: 8px 12px 0;
+  }
 }
 </style>

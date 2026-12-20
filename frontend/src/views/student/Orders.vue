@@ -1,9 +1,9 @@
 <template>
-  <div class="page-container orders-page">
-    <div class="page-head">
+  <div class="s-page orders-page">
+    <div class="s-page-head">
       <div>
         <h2>我的订单</h2>
-        <p class="sub">待支付订单可模拟支付，支付后等待商家接单</p>
+        <p class="s-sub">查看订单进度，待支付订单可模拟支付，支付后等待商家接单</p>
       </div>
       <el-button :loading="loading" @click="loadOrders">刷新</el-button>
     </div>
@@ -14,52 +14,55 @@
       <el-tab-pane v-for="tab in statusTabs" :key="tab.value" :label="tab.label" :name="tab.value" />
     </el-tabs>
 
-    <el-skeleton v-if="loading" :rows="6" animated class="skeleton" />
+    <div v-if="loading" class="s-skeleton">
+      <el-skeleton :rows="6" animated />
+    </div>
 
-    <el-empty v-else-if="!visibleOrders.length" description="暂无相关订单">
+    <EmptyState v-else-if="!visibleOrders.length" emoji="🧾" title="暂无相关订单" description="换个状态看看，或去点一份美食吧">
       <el-button type="primary" @click="router.push('/student/home')">去点餐</el-button>
-    </el-empty>
+    </EmptyState>
 
     <template v-else>
-      <el-card
+      <article
         v-for="order in visibleOrders"
         :key="order.id"
-        class="order-card tech-card"
-        shadow="never"
+        class="order-card s-card"
         :style="{ '--stripe': stripeColorOf(order.orderStatus) }"
       >
-        <template #header>
-          <div class="order-head">
-            <div class="left">
-              <span class="shop">{{ order.shopName || '店铺' }}</span>
-              <span class="time">{{ formatDateTime(order.createTime) }}</span>
-            </div>
-            <el-tag size="small" :type="orderStatusOf(order.orderStatus).type">
-              {{ orderStatusOf(order.orderStatus).text }}
-            </el-tag>
+        <div class="order-head">
+          <div class="left">
+            <span class="shop">{{ order.shopName || '店铺' }}</span>
+            <span class="time">{{ formatDateTime(order.createTime) }}</span>
           </div>
-        </template>
+          <el-tag size="small" :type="orderStatusOf(order.orderStatus).type" class="status-tag">
+            {{ orderStatusOf(order.orderStatus).text }}
+          </el-tag>
+        </div>
 
         <div class="order-body">
-          <div class="items">
-            <div v-for="item in order.items" :key="item.id" class="item-line">
-              <span class="item-name">
-                {{ item.productName }}
-                <el-tag
-                  v-if="item.spicyLevel > 0"
-                  size="small"
-                  :type="spicyOf(item.spicyLevel).type"
-                  effect="plain"
-                >
-                  {{ spicyOf(item.spicyLevel).label }}
-                </el-tag>
-                <span class="item-count">× {{ item.quantity }}</span>
+          <!-- 商品缩略图 -->
+          <div class="order-thumbs">
+            <div v-for="item in (order.items || []).slice(0, 4)" :key="item.id" class="o-thumb">
+              <el-image v-if="item.productImage" :src="item.productImage" fit="cover" class="o-thumb-img">
+                <template #error>
+                  <span class="o-thumb-text">{{ (item.productName || '?').slice(0, 1) }}</span>
+                </template>
+              </el-image>
+              <span v-else class="o-thumb-text">{{ (item.productName || '?').slice(0, 1) }}</span>
+            </div>
+            <span v-if="(order.items || []).length > 4" class="o-more">+{{ order.items.length - 4 }}</span>
+          </div>
+
+          <div class="order-main">
+            <div class="order-summary">
+              <span v-for="(item, idx) in order.items" :key="item.id">
+                {{ item.productName }} × {{ item.quantity }}<template v-if="idx < order.items.length - 1">、</template>
               </span>
-              <span class="item-sub">¥{{ formatMoney(item.subtotal) }}</span>
             </div>
             <div class="order-meta">
               <span>{{ DELIVERY_TYPE_TEXT[order.deliveryType] || order.deliveryType }}</span>
               <span>订单号 {{ order.orderNo }}</span>
+              <span v-if="order.confirmTime" class="meta-done">已确认完成</span>
             </div>
           </div>
 
@@ -104,7 +107,7 @@
             </div>
           </div>
         </div>
-      </el-card>
+      </article>
     </template>
 
     <el-drawer v-model="detailVisible" title="订单详情" size="480px">
@@ -246,6 +249,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import EmptyState from '@/components/student/EmptyState.vue'
 import {
   cancelOrder,
   confirmOrder,
@@ -525,24 +529,11 @@ onMounted(loadOrders)
 </script>
 
 <style scoped>
-.page-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-.page-head h2 {
-  margin: 0 0 6px;
-  font-size: 22px;
-}
-.sub {
-  margin: 0;
-  color: #909399;
-  font-size: 13px;
-}
 .hint {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
+
+/* —— 状态页签：胶囊化，选中态品牌渐变 + 深棕字 —— */
 .status-tabs {
   margin-bottom: 4px;
 }
@@ -555,36 +546,37 @@ onMounted(loadOrders)
 .status-tabs :deep(.el-tabs__active-bar) {
   display: none;
 }
-/* 状态页签胶囊化 */
 .status-tabs :deep(.el-tabs__item) {
-  height: 34px;
-  line-height: 34px;
+  height: 36px;
+  line-height: 36px;
   padding: 0 18px;
   margin-right: 8px;
   border-radius: 999px;
-  background: #f4f7fe;
-  color: var(--text-regular);
+  background: var(--s-bg-card);
+  border: 1px solid var(--s-border);
+  color: var(--s-text-secondary);
   font-size: 13px;
   transition: all 0.2s ease;
 }
 .status-tabs :deep(.el-tabs__item:hover) {
-  color: var(--brand-primary);
+  color: var(--s-orange);
+  border-color: #ffd58a;
+  background: var(--s-bg-cream);
 }
 .status-tabs :deep(.el-tabs__item.is-active) {
-  background: var(--grad-brand-btn);
-  color: #fff;
-  box-shadow: 0 6px 16px rgba(255, 122, 0, 0.3);
+  background: linear-gradient(135deg, #ffb52e, #ff8a24);
+  border-color: transparent;
+  color: #5a2d12;
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(255, 138, 36, 0.28);
 }
-.skeleton {
-  padding: 16px;
-  background: #fff;
-  border-radius: 14px;
-}
+
+/* —— 订单卡片 —— */
 .order-card {
   position: relative;
   overflow: hidden;
   margin-bottom: 14px;
-  padding-left: 4px;
+  padding: 16px 18px 16px 22px;
 }
 /* 按订单状态着色的左侧竖条 */
 .order-card::after {
@@ -594,7 +586,7 @@ onMounted(loadOrders)
   top: 0;
   bottom: 0;
   width: 4px;
-  background: var(--stripe, var(--brand-primary));
+  background: var(--stripe, var(--s-primary));
   z-index: 1;
   pointer-events: none;
 }
@@ -602,37 +594,126 @@ onMounted(loadOrders)
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--s-border);
 }
 .left {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
 }
 .shop {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--s-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .time {
-  color: #909399;
+  color: var(--s-text-muted);
   font-size: 12px;
+  flex-shrink: 0;
 }
+.status-tag {
+  font-weight: 600;
+}
+
 .order-body {
   display: flex;
+  align-items: center;
   gap: 16px;
-  justify-content: space-between;
+  padding-top: 14px;
   flex-wrap: wrap;
 }
-.items {
-  flex: 1;
-  min-width: 240px;
-}
-.item-line {
+.order-thumbs {
   display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 4px 0;
-  color: #606266;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.o-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fff3d6, #ffe2b0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  aspect-ratio: 1 / 1;
+}
+.o-thumb-img {
+  width: 100%;
+  height: 100%;
+}
+.o-thumb-text {
+  font-size: 20px;
+  font-weight: 800;
+  color: #e8a13a;
+  opacity: 0.85;
+}
+.o-more {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--s-bg-cream);
+  color: #a4601e;
+  font-size: 12px;
+  font-weight: 600;
+}
+.order-main {
+  flex: 1;
+  min-width: 200px;
+}
+.order-summary {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--s-text-primary);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.order-meta {
+  margin-top: 6px;
+  color: var(--s-text-muted);
+  font-size: 12px;
+  display: flex;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+}
+.meta-done {
+  color: #2f9e44;
+  font-weight: 600;
+}
+.order-side {
+  text-align: right;
+  min-width: 200px;
+  margin-left: auto;
+}
+.pay {
+  color: var(--s-text-secondary);
   font-size: 13px;
+}
+.pay span {
+  color: var(--s-orange);
+  font-size: 20px;
+  font-weight: 800;
+}
+.actions {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+/* —— 详情抽屉 —— */
+.items-table {
+  margin-top: 16px;
 }
 .item-name {
   display: inline-flex;
@@ -642,69 +723,36 @@ onMounted(loadOrders)
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.item-count {
-  flex-shrink: 0;
-  color: #909399;
-}
-.item-sub {
-  color: #909399;
-  flex-shrink: 0;
-}
-.order-meta {
-  margin-top: 8px;
-  color: #c0c4cc;
-  font-size: 12px;
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-.order-side {
-  text-align: right;
-  min-width: 200px;
-}
-.pay {
-  color: #606266;
-  font-size: 13px;
-}
-.pay span {
-  color: #f56c6c;
-  font-size: 18px;
-  font-weight: 600;
-}
-.actions {
-  margin-top: 12px;
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-}
-.items-table {
-  margin-top: 16px;
-}
 .detail-amounts {
   margin-top: 16px;
   padding: 14px 16px;
-  background: linear-gradient(180deg, #fffbf5 0%, #fff3e3 100%);
-  border: 1px solid #ffe3c2;
+  background: var(--s-bg-cream);
+  border: 1px solid #f7e3b8;
   border-radius: 12px;
 }
 .line {
   display: flex;
   justify-content: space-between;
   margin-bottom: 8px;
-  color: #606266;
+  color: var(--s-text-secondary);
   font-size: 13px;
 }
 .line.total {
   margin: 10px 0 0;
   padding-top: 10px;
-  border-top: 1px dashed #dcdfe6;
-  color: #303133;
+  border-top: 1px dashed #e3d2b8;
+  color: var(--s-text-primary);
+}
+.line.total .pay {
+  color: var(--s-orange);
+  font-size: 22px;
+  font-weight: 800;
 }
 .detail-actions {
   margin-top: 20px;
   display: flex;
   gap: 12px;
+  flex-wrap: wrap;
 }
 .wide {
   flex: 1;
@@ -712,13 +760,15 @@ onMounted(loadOrders)
 .done-tag {
   align-self: center;
 }
+
+/* —— 评价弹窗 —— */
 .review-shop {
   margin-bottom: 14px;
   padding: 10px 14px;
   border-radius: 10px;
-  background: linear-gradient(180deg, #fffbf5 0%, #fff3e3 100%);
-  border: 1px solid #ffe3c2;
-  color: var(--text-regular);
+  background: var(--s-bg-cream);
+  border: 1px solid #f7e3b8;
+  color: var(--s-text-secondary);
   font-size: 13px;
 }
 .review-tip-row {
@@ -728,7 +778,7 @@ onMounted(loadOrders)
   margin-bottom: 8px;
 }
 .review-tip {
-  color: var(--text-secondary);
+  color: var(--s-text-secondary);
   font-size: 12px;
 }
 .review-items {
@@ -750,7 +800,7 @@ onMounted(loadOrders)
 .review-item-name {
   font-size: 14px;
   font-weight: 500;
-  color: var(--text-primary);
+  color: var(--s-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -758,5 +808,21 @@ onMounted(loadOrders)
 .review-content .review-tip {
   display: block;
   margin-bottom: 8px;
+}
+
+@media (max-width: 768px) {
+  .order-body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .order-side {
+    min-width: 0;
+    text-align: left;
+    border-top: 1px dashed var(--s-border);
+    padding-top: 12px;
+  }
+  .actions {
+    justify-content: flex-start;
+  }
 }
 </style>

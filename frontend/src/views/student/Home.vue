@@ -1,128 +1,170 @@
 <template>
-  <div class="page-container student-home">
-    <div class="hero">
-      <div class="hero-grid"></div>
-      <div class="hero-orb orb-1"></div>
-      <div class="hero-orb orb-2"></div>
-      <div class="hero-orb orb-3"></div>
-      <div class="hero-inner">
-        <div class="hero-text">
-          <h1>今天想吃点什么？</h1>
-          <p>校内 {{ shops.length }} 家店铺，支持商家配送与到店自取</p>
-        </div>
-        <el-button :loading="loading" class="hero-refresh" @click="loadShops">
-          <el-icon><Refresh /></el-icon>
-          <span>刷新</span>
-        </el-button>
-      </div>
-    </div>
-
+  <div class="s-page student-home">
     <el-alert v-if="hint" class="hint" :title="hint" type="warning" :closable="false" show-icon />
 
-    <el-card shadow="never" class="filter-card">
-      <el-input v-model="keyword" clearable placeholder="搜索店铺名称或地址" class="search">
-        <template #prefix>
-          <el-icon><Search /></el-icon>
-        </template>
-      </el-input>
-      <el-switch v-model="onlyOpen" active-text="只看营业中" />
-    </el-card>
-
-    <el-skeleton v-if="loading" :rows="6" animated class="skeleton" />
-
-    <el-empty v-else-if="!filteredShops.length" :description="emptyText">
-      <el-button type="primary" @click="resetFilter">清空筛选</el-button>
-    </el-empty>
-
-    <template v-else>
-      <el-row :gutter="16">
-        <el-col
-          v-for="(shop, index) in pagedShops"
-          :key="shop.id"
-          :xs="24"
-          :sm="12"
-          :lg="8"
-          class="shop-col"
-        >
-          <el-card
-            class="shop-card tech-card card-enter"
-            shadow="never"
-            :style="{ animationDelay: `${index * 60}ms` }"
-            @click="goShop(shop.id)"
+    <!-- C. 品牌 Banner + B. 搜索区域 -->
+    <FoodBanner title="校园美食，一键送达" subtitle="好吃的校园外卖，就从福享送开始。">
+      <template #search>
+        <div class="hero-search">
+          <el-input
+            v-model="keyword"
+            size="large"
+            clearable
+            placeholder="搜索店铺或美食，如：蛋炒饭、一食堂"
+            class="hero-input"
           >
-            <div class="card-top">
-              <div class="logo" :style="{ background: logoColor(shop.id) }">
-                {{ (shop.shopName || '店').slice(0, 1) }}
-              </div>
-              <div class="meta">
-                <div class="name-line">
-                  <span class="name">{{ shop.shopName }}</span>
-                  <el-tag size="small" :type="shop.businessStatus === 'OPEN' ? 'success' : 'info'">
-                    <span v-if="shop.businessStatus === 'OPEN'" class="pulse-dot tag-dot"></span>
-                    {{ shop.businessStatus === 'OPEN' ? '营业中' : '休息中' }}
-                  </el-tag>
-                </div>
-                <div class="desc">{{ shop.description || '暂无简介' }}</div>
-              </div>
-            </div>
+            <template #prefix>
+              <el-icon><Search /></el-icon>
+            </template>
+          </el-input>
+          <el-button type="primary" size="large" class="hero-btn" @click="applySearch">搜索</el-button>
+        </div>
+        <div v-if="hotKeywords.length" class="hot-words">
+          <span class="hw-label">热门：</span>
+          <button
+            v-for="word in hotKeywords"
+            :key="word"
+            type="button"
+            class="hw-item"
+            :class="{ active: keyword === word }"
+            @click="pickKeyword(word)"
+          >
+            {{ word }}
+          </button>
+        </div>
+      </template>
+    </FoodBanner>
 
-            <div class="info-line">
-              <span class="address">
-                <el-icon><Location /></el-icon>
-                {{ shop.address || '校内' }}
-              </span>
-              <span v-if="shop.deliveryEnabled" class="fee mono">配送费 ¥{{ formatMoney(shop.deliveryFee) }}</span>
-              <span v-else-if="shop.pickupEnabled" class="fee">仅到店自取</span>
-            </div>
+    <!-- D. 美食分类（来自真实商品数据） -->
+    <section v-if="!loading && categories.length" class="home-section">
+      <div class="sec-head">
+        <h3>美食分类</h3>
+        <span class="sec-sub">按口味挑一挑</span>
+      </div>
+      <CategoryNav :options="categoryOptions" :active-id="activeCategory" @select="selectCategory" />
+    </section>
 
-            <div class="tags">
-              <el-tag v-if="shop.deliveryEnabled" size="small" effect="plain">商家配送</el-tag>
-              <el-tag v-if="shop.pickupEnabled" size="small" effect="plain" type="success">到店自取</el-tag>
-              <el-tag v-if="!shop.deliveryEnabled && !shop.pickupEnabled" size="small" effect="plain" type="danger">
-                暂不接单
-              </el-tag>
-            </div>
+    <!-- E. 热门菜品（真实在售商品 + 加入购物车） -->
+    <section class="home-section">
+      <div class="sec-head">
+        <h3>热门菜品</h3>
+        <span class="sec-sub">同学们都在点</span>
+      </div>
 
-            <div class="card-foot">
-              <el-button type="primary" link @click.stop="goShop(shop.id)">进店点餐 →</el-button>
-            </div>
-          </el-card>
-        </el-col>
-      </el-row>
-
-      <el-pagination
-        v-if="filteredShops.length > pageSize"
-        v-model:current-page="currentPage"
-        class="pager"
-        layout="prev, pager, next"
-        :page-size="pageSize"
-        :total="filteredShops.length"
-        background
+      <div v-if="loading || productsLoading" class="dish-grid">
+        <div v-for="n in 4" :key="n" class="dish-skeleton s-card">
+          <el-skeleton animated :rows="3" />
+        </div>
+      </div>
+      <EmptyState
+        v-else-if="!hotDishes.length"
+        emoji="🍱"
+        title="没有找到相关菜品"
+        description="换个关键词或分类试试"
       />
-    </template>
+      <div v-else class="dish-grid">
+        <FoodCard
+          v-for="product in hotDishes"
+          :key="product.id"
+          :product="product"
+          :shop-name="product.shopName"
+          :can-add="canAddDish(product)"
+          :adding="addingId === product.id"
+          :add-tip="addTipOf(product)"
+          @add="handleAddDish"
+          @open="goShop(product.shopId)"
+        />
+      </div>
+    </section>
+
+    <!-- G. AI 推荐入口 -->
+    <section class="ai-entry">
+      <div class="ai-entry-left">
+        <span class="ai-icon">✨</span>
+        <div>
+          <div class="ai-title">不知道吃什么？让 AI 帮你推荐</div>
+          <div class="ai-desc">告诉我预算和口味，AI 点餐助手从真实在售菜品里帮你挑</div>
+        </div>
+      </div>
+      <el-button type="primary" size="large" round @click="router.push('/student/ai')">去试试 AI 点餐</el-button>
+    </section>
+
+    <!-- F. 店铺推荐 -->
+    <section id="shops" class="home-section shops-section">
+      <div class="sec-head">
+        <div class="sec-title-wrap">
+          <h3>店铺推荐</h3>
+          <span class="sec-sub">校内 {{ shops.length }} 家店铺，支持商家配送与到店自取</span>
+        </div>
+        <div class="sec-tools">
+          <el-switch v-model="onlyOpen" active-text="只看营业中" />
+          <el-button :loading="loading" @click="loadAll">
+            <el-icon><Refresh /></el-icon>
+            <span>刷新</span>
+          </el-button>
+        </div>
+      </div>
+
+      <el-skeleton v-if="loading" :rows="6" animated class="s-skeleton" />
+
+      <EmptyState v-else-if="!filteredShops.length" emoji="🔍" :title="emptyText" description="可以清空筛选或换个关键词">
+        <el-button type="primary" @click="resetFilter">清空筛选</el-button>
+      </EmptyState>
+
+      <template v-else>
+        <el-row :gutter="16">
+          <el-col v-for="shop in pagedShops" :key="shop.id" :xs="24" :sm="12" :lg="8" class="shop-col">
+            <ShopCard
+              :shop="shop"
+              :rating="shopRatingOf(shop.id)"
+              :sales="shopSalesOf(shop.id)"
+              @open="goShop(shop.id)"
+            />
+          </el-col>
+        </el-row>
+
+        <el-pagination
+          v-if="filteredShops.length > pageSize"
+          v-model:current-page="currentPage"
+          class="pager"
+          layout="prev, pager, next"
+          :page-size="pageSize"
+          :total="filteredShops.length"
+          background
+        />
+      </template>
+    </section>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Location, Refresh, Search } from '@element-plus/icons-vue'
-import { getShopList } from '@/api/shop'
+import { ElMessage } from 'element-plus'
+import { Refresh, Search } from '@element-plus/icons-vue'
+import FoodBanner from '@/components/student/FoodBanner.vue'
+import CategoryNav from '@/components/student/CategoryNav.vue'
+import FoodCard from '@/components/student/FoodCard.vue'
+import ShopCard from '@/components/student/ShopCard.vue'
+import EmptyState from '@/components/student/EmptyState.vue'
+import { getShopList, getShopProducts } from '@/api/shop'
+import { addCartItem } from '@/api/cart'
 import { apiStatus } from '@/api/mock'
 import { isDemoMode } from '@/utils/demo'
-import { formatMoney } from '@/utils/format'
+import { categoryNameOf, categoryIconOf } from '@/utils/category'
 
 const router = useRouter()
 
 const shops = ref([])
+const products = ref([])
 const loading = ref(true)
+const productsLoading = ref(false)
 const keyword = ref('')
 const onlyOpen = ref(false)
+const activeCategory = ref('all')
 const currentPage = ref(1)
 const pageSize = 6
-
-const LOGO_COLORS = ['#FF7A00', '#FF4D2D', '#FFB020', '#E56400', '#4C9E6B', '#3B82F6']
-const logoColor = (id) => LOGO_COLORS[Number(id || 0) % LOGO_COLORS.length]
+const addingId = ref(0)
 
 const hint = computed(() => {
   if (isDemoMode()) return '演示模式：数据来自浏览器本地假数据，下单与支付不会影响真实数据'
@@ -130,6 +172,48 @@ const hint = computed(() => {
   return ''
 })
 
+/* —— 分类：由真实菜品数据聚合（后端无全局分类接口） —— */
+const categories = computed(() => {
+  const counter = new Map()
+  products.value.forEach((product) => {
+    const name = categoryNameOf(product)
+    counter.set(name, (counter.get(name) || 0) + 1)
+  })
+  return [...counter.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([name]) => ({ id: name, name, icon: categoryIconOf(name) }))
+})
+
+const categoryOptions = computed(() => [{ id: 'all', name: '全部', icon: '🍽️' }, ...categories.value])
+
+/* —— 热门关键词：取真实销量最高的菜品名称 —— */
+const hotKeywords = computed(() => {
+  const names = []
+  ;[...products.value]
+    .sort((a, b) => Number(b.sales || 0) - Number(a.sales || 0))
+    .forEach((product) => {
+      if (product.name && !names.includes(product.name) && names.length < 4) {
+        names.push(product.name)
+      }
+    })
+  return names
+})
+
+/* —— 热门菜品：真实商品按销量排序，受分类与关键词筛选 —— */
+const hotDishes = computed(() => {
+  const text = keyword.value.trim()
+  return products.value
+    .filter((product) => activeCategory.value === 'all' || categoryNameOf(product) === activeCategory.value)
+    .filter((product) => {
+      if (!text) return true
+      return `${product.name || ''}${product.description || ''}${product.shopName || ''}${categoryNameOf(product)}`.includes(text)
+    })
+    .slice()
+    .sort((a, b) => Number(b.sales || 0) - Number(a.sales || 0))
+    .slice(0, 8)
+})
+
+/* —— 店铺筛选（保留原有搜索逻辑） —— */
 const filteredShops = computed(() => {
   const text = keyword.value.trim()
   return shops.value.filter((shop) => {
@@ -148,22 +232,104 @@ const emptyText = computed(() =>
   shops.value.length ? '没有匹配的店铺，换个关键词试试' : '暂无店铺数据，请稍后刷新'
 )
 
-async function loadShops() {
+/* —— 店铺评分 / 月售：由该店真实菜品评分与销量聚合 —— */
+function shopRatingOf(shopId) {
+  const list = products.value.filter((p) => Number(p.shopId) === Number(shopId) && p.reviewCount)
+  if (!list.length) return ''
+  const total = list.reduce((sum, p) => sum + Number(p.reviewCount || 0), 0)
+  const weighted = list.reduce((sum, p) => sum + Number(p.avgRating || 0) * Number(p.reviewCount || 0), 0)
+  return total ? (weighted / total).toFixed(1) : ''
+}
+
+function shopSalesOf(shopId) {
+  return products.value
+    .filter((p) => Number(p.shopId) === Number(shopId))
+    .reduce((sum, p) => sum + Number(p.sales || 0), 0)
+}
+
+/* —— 热门菜品加购（复用现有加购接口） —— */
+function canAddDish(product) {
+  return product.shopStatus === 'OPEN' && (product.stock ?? 0) > 0
+}
+
+function addTipOf(product) {
+  if (product.shopStatus !== 'OPEN') return '店铺休息中'
+  if ((product.stock ?? 0) < 1) return '已售罄'
+  return '加入购物车'
+}
+
+async function handleAddDish(product) {
+  if (addingId.value) return
+  addingId.value = product.id
+  try {
+    await addCartItem({ productId: product.id, quantity: 1 })
+    ElMessage.success(`已加入购物车：${product.name}`)
+    window.dispatchEvent(new Event('cart-updated'))
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  } finally {
+    addingId.value = 0
+  }
+}
+
+/* —— 数据加载 —— */
+async function loadShopProducts() {
+  productsLoading.value = true
+  try {
+    const results = await Promise.all(
+      shops.value.map(async (shop) => {
+        try {
+          const data = await getShopProducts(shop.id)
+          const items = Array.isArray(data) ? data : data?.records || []
+          return items.map((item) => ({
+            ...item,
+            shopName: shop.shopName,
+            shopStatus: shop.businessStatus
+          }))
+        } catch (error) {
+          return []
+        }
+      })
+    )
+    products.value = results.flat()
+  } finally {
+    productsLoading.value = false
+  }
+}
+
+async function loadAll() {
   loading.value = true
   try {
     // 后端只支持分页，搜索与营业状态在本地过滤；单页取满 50 条足够覆盖校园店铺
     const data = await getShopList({ page: 1, size: 50 })
     shops.value = data?.records || data?.list || (Array.isArray(data) ? data : [])
+    await loadShopProducts()
   } catch (error) {
     shops.value = []
+    products.value = []
   } finally {
     loading.value = false
   }
 }
 
+function applySearch() {
+  keyword.value = keyword.value.trim()
+  currentPage.value = 1
+}
+
+function pickKeyword(word) {
+  keyword.value = keyword.value === word ? '' : word
+  currentPage.value = 1
+}
+
+function selectCategory(id) {
+  activeCategory.value = id
+}
+
 function resetFilter() {
   keyword.value = ''
   onlyOpen.value = false
+  activeCategory.value = 'all'
 }
 
 function goShop(id) {
@@ -174,206 +340,190 @@ watch([keyword, onlyOpen], () => {
   currentPage.value = 1
 })
 
-onMounted(loadShops)
+onMounted(loadAll)
 </script>
 
 <style scoped>
-/* —— hero 区：暖黄→橙渐变横幅 —— */
-.hero {
-  position: relative;
-  overflow: hidden;
+.hint {
   margin-bottom: 16px;
-  padding: 28px 32px;
-  border-radius: var(--radius-lg);
-  background: linear-gradient(120deg, #ffb800 0%, #ff7a00 100%);
-  color: #fff;
-  box-shadow: 0 14px 34px rgba(255, 122, 0, 0.28);
 }
-.hero-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.1) 1px, transparent 1px);
-  background-size: 32px 32px;
-  animation: gridShift 16s linear infinite;
-  pointer-events: none;
+
+/* —— 搜索区（放在 Banner 内） —— */
+.hero-search {
+  display: flex;
+  gap: 10px;
 }
-.hero-orb {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(2px);
-  opacity: 0.6;
-  pointer-events: none;
+.hero-input {
+  flex: 1;
+  max-width: 420px;
 }
-.orb-1 {
-  width: 220px;
-  height: 220px;
-  right: -40px;
-  top: -80px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.28), transparent 70%);
+.hero-input :deep(.el-input__wrapper) {
+  border-radius: 999px;
+  padding-left: 16px;
+  box-shadow: 0 4px 14px rgba(113, 59, 32, 0.08);
 }
-.orb-2 {
-  width: 160px;
-  height: 160px;
-  left: 32%;
-  bottom: -70px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.18), transparent 70%);
-  animation: drift 9s ease-in-out infinite;
+.hero-btn {
+  border-radius: 999px;
+  padding: 0 26px;
 }
-.orb-3 {
-  width: 90px;
-  height: 90px;
-  right: 20%;
-  top: 20px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.24), transparent 70%);
-  animation: drift 7s ease-in-out infinite reverse;
+.hot-words {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
 }
-.hero-inner {
-  position: relative;
+.hw-label {
+  font-size: 12px;
+  color: #9a6a44;
+}
+.hw-item {
+  padding: 3px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--s-brown);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.hw-item:hover,
+.hw-item.active {
+  background: #fff;
+  border-color: var(--s-primary);
+  color: var(--s-orange);
+  font-weight: 600;
+}
+
+/* —— 区块通用 —— */
+.home-section {
+  margin-top: 28px;
+}
+.sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.sec-head h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--s-text-primary);
+  letter-spacing: 0.5px;
+}
+.sec-sub {
+  margin-left: 10px;
+  font-size: 13px;
+  color: var(--s-text-secondary);
+  font-weight: 400;
+}
+.sec-title-wrap {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.sec-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* —— 热门菜品网格 —— */
+.dish-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.dish-skeleton {
+  padding: 16px;
+}
+
+/* —— AI 推荐入口 —— */
+.ai-entry {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  flex-wrap: wrap;
+  margin-top: 28px;
+  padding: 20px 24px;
+  border-radius: var(--s-radius-lg);
+  background: linear-gradient(120deg, #fff8e8 0%, #ffe9b8 100%);
+  border: 1px solid #f7e0a8;
 }
-.hero-text h1 {
-  margin: 0;
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-shadow: 0 2px 8px rgba(150, 70, 0, 0.25);
-}
-.hero-text p {
-  margin: 8px 0 0;
-  color: rgba(255, 255, 255, 0.92);
-  font-size: 14px;
-  text-shadow: 0 1px 5px rgba(150, 70, 0, 0.2);
-}
-.hero-refresh {
-  flex-shrink: 0;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  color: #fff;
-}
-.hero-refresh:hover,
-.hero-refresh:focus {
-  background: rgba(255, 255, 255, 0.26);
-  border-color: rgba(255, 255, 255, 0.7);
-  color: #fff;
-}
-
-.hint {
-  margin-bottom: 12px;
-}
-.filter-card {
-  margin-bottom: 16px;
-  background: #fff;
-}
-.filter-card :deep(.el-card__body) {
+.ai-entry-left {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
+  min-width: 0;
 }
-.search {
-  max-width: 360px;
-}
-/* 搜索框：胶囊化突出重点 */
-.search :deep(.el-input__wrapper) {
-  border-radius: 999px;
-  box-shadow: 0 2px 10px rgba(255, 122, 0, 0.1);
-  padding: 1px 14px;
-}
-.skeleton {
-  padding: 16px;
+.ai-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
   background: #fff;
-  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(113, 59, 32, 0.1);
+}
+.ai-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--s-brown);
+}
+.ai-desc {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #9a6a44;
+}
+
+/* —— 店铺列表 —— */
+.shops-section {
+  scroll-margin-top: 84px;
 }
 .shop-col {
   margin-bottom: 16px;
 }
-.shop-card {
-  height: 100%;
-  border-radius: 16px;
-  cursor: pointer;
-}
-.tag-dot {
-  margin-right: 4px;
-}
-.card-top {
-  display: flex;
-  gap: 12px;
-}
-.logo {
-  width: 48px;
-  height: 48px;
-  border-radius: 10px;
-  color: #fff;
-  font-size: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.meta {
-  min-width: 0;
-}
-.name-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.name {
-  font-size: 16px;
-  font-weight: 600;
-}
-.desc {
-  margin-top: 6px;
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  min-height: 38px;
-}
-.info-line {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 12px 0 10px;
-  color: var(--text-regular);
-  font-size: 12px;
-}
-.address {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.fee {
-  flex-shrink: 0;
-  color: var(--brand-primary);
-}
-.tags {
-  display: flex;
-  gap: 8px;
-  min-height: 24px;
-}
-/* 胶囊标签 */
-.tags :deep(.el-tag) {
-  border-radius: 999px;
-}
-.card-foot {
-  margin-top: 10px;
-  text-align: right;
-}
 .pager {
   justify-content: center;
   margin-top: 8px;
+}
+
+/* —— 响应式 —— */
+@media (max-width: 1024px) {
+  .dish-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 768px) {
+  .dish-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .sec-head {
+    flex-wrap: wrap;
+  }
+  .sec-title-wrap {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .sec-sub {
+    margin-left: 0;
+    margin-top: 4px;
+  }
+  .ai-entry {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .hero-input {
+    max-width: none;
+  }
+  .hero-btn {
+    padding: 0 16px;
+  }
 }
 </style>

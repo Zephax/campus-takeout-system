@@ -24,6 +24,7 @@
         </nav>
 
         <div class="s-header-right">
+          <span v-if="demoMode" class="s-demo-chip" title="当前为本地演示模式，数据为本地模拟数据">演示模式</span>
           <router-link to="/student/cart" class="s-cart" title="购物车">
             <el-badge :value="cartCount" :hidden="!cartCount" :max="99">
               <el-icon :size="21"><ShoppingCart /></el-icon>
@@ -98,6 +99,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { SITE_EN, SITE_NAME } from '@/utils/constants'
 import { getCart } from '@/api/cart'
+import { isDemoMode } from '@/utils/demo'
 import logoImg from '@/assets/logo.png'
 import '@/assets/student.css'
 
@@ -138,6 +140,7 @@ function isTabActive(item) {
 }
 
 const cartCount = ref(0)
+const demoMode = ref(isDemoMode())
 
 async function refreshCartCount() {
   try {
@@ -159,10 +162,12 @@ watch(
   () => route.fullPath,
   () => {
     refreshCartCount()
+    demoMode.value = isDemoMode()
   }
 )
 
 onMounted(() => {
+  demoMode.value = isDemoMode()
   refreshCartCount()
   window.addEventListener('cart-updated', refreshCartCount)
 })
@@ -270,6 +275,18 @@ onBeforeUnmount(() => {
   padding: 6px 10px;
   border-radius: 999px;
   transition: background 0.2s ease, color 0.2s ease;
+}
+.s-demo-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fef3e2;
+  border: 1px solid #f7d9a8;
+  color: #b85f2b;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 .s-cart:hover {
   background: var(--s-bg-cream);

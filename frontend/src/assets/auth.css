@@ -1,0 +1,72 @@
+/* ============================================================
+   福享送 · 登录/注册页主题（作用域：.auth-theme）
+   ------------------------------------------------------------
+   《福享送_登录注册页面与演示入口_UI优化实施方案》3.1 品牌色板：
+   暖橙 #F28C45 / 深棕 #B85F2B / 暖米白 #FFF8F1 / 卡片白 #FFFFFF。
+   仅作用于登录/注册容器，不修改全局 base.css，避免影响商家端/管理端。
+   ============================================================ */
+
+.auth-theme {
+  --a-primary: #f28c45;
+  --a-primary-deep: #b85f2b;
+  --a-bg: #fff8f1;
+  --a-card: #ffffff;
+  --a-text: #3e3028;
+  --a-text-2: #8b7b70;
+  --a-border: #f0e2d6;
+  --a-success: #4f8a65;
+  --a-warn: #d98a38;
+
+  /* Element Plus 主色局部覆盖 */
+  --el-color-primary: #f28c45;
+  --el-color-primary-light-3: #f7ab72;
+  --el-color-primary-light-5: #fac7a0;
+  --el-color-primary-light-7: #fce2cd;
+  --el-color-primary-light-8: #fdefe1;
+  --el-color-primary-light-9: #fef6ef;
+  --el-color-primary-dark-2: #b85f2b;
+  --el-text-color-primary: #3e3028;
+  --el-text-color-regular: #5a4a3e;
+  --el-text-color-secondary: #8b7b70;
+  --el-border-color-lighter: #f0e2d6;
+  --el-border-radius-base: 10px;
+
+  min-height: 100%;
+  background: var(--a-bg);
+  color: var(--a-text);
+  font-family: inherit;
+}
+
+/* —— 主按钮：品牌橙渐变 + 深棕文字（保证黄橙底对比度） —— */
+.auth-theme .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled) {
+  background: linear-gradient(135deg, #f28c45 0%, #e8792f 100%);
+  border-color: transparent;
+  color: #4a2410;
+  font-weight: 600;
+  box-shadow: 0 6px 16px rgba(242, 140, 69, 0.28);
+}
+.auth-theme .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled):hover {
+  background: linear-gradient(135deg, #f28c45 0%, #d96f28 100%);
+  box-shadow: 0 8px 20px rgba(242, 140, 69, 0.36);
+}
+
+/* —— 输入框聚焦：品牌色光圈 —— */
+.auth-theme .el-input__wrapper.is-focus,
+.auth-theme .el-textarea__inner:focus,
+.auth-theme .el-select__wrapper.is-focused {
+  box-shadow:
+    0 0 0 1px var(--a-primary) inset,
+    0 0 0 3px rgba(242, 140, 69, 0.22) !important;
+}
+.auth-theme .el-input__wrapper {
+  border-radius: 10px;
+}
+.auth-theme .el-radio-button__inner {
+  font-weight: 500;
+}
+
+/* —— 链接 —— */
+.auth-theme .el-link,
+.auth-theme a.auth-link {
+  color: var(--a-primary-deep);
+}

@@ -138,8 +138,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Refresh, Search } from '@element-plus/icons-vue'
 import FoodBanner from '@/components/student/FoodBanner.vue'
@@ -153,6 +153,7 @@ import { apiStatus } from '@/api/mock'
 import { isDemoMode } from '@/utils/demo'
 import { categoryNameOf, categoryIconOf } from '@/utils/category'
 
+const route = useRoute()
 const router = useRouter()
 
 const shops = ref([])
@@ -272,6 +273,27 @@ async function handleAddDish(product) {
   }
 }
 
+/* —— 点击「美食店铺」滚动到店铺区：等数据加载完再滚动，避免骨架屏撑开导致位置偏移 —— */
+let shopsScrollPending = route.hash === '#shops'
+
+function tryScrollToShops() {
+  if (!shopsScrollPending || loading.value || productsLoading.value) return
+  shopsScrollPending = false
+  nextTick(() => {
+    const el = document.querySelector('#shops')
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+}
+
+watch(
+  () => route.hash,
+  (hash) => {
+    if (hash !== '#shops') return
+    shopsScrollPending = true
+    tryScrollToShops()
+  }
+)
+
 /* —— 数据加载 —— */
 async function loadShopProducts() {
   productsLoading.value = true
@@ -309,6 +331,7 @@ async function loadAll() {
     products.value = []
   } finally {
     loading.value = false
+    tryScrollToShops()
   }
 }
 

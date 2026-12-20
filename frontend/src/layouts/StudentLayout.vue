@@ -93,7 +93,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { SITE_EN, SITE_NAME } from '@/utils/constants'
@@ -154,27 +154,6 @@ function handleCommand(command) {
   userStore.logout()
   router.push('/login')
 }
-
-// 点击「美食店铺」时滚动到首页店铺区块
-// 跨页跳转时 router-view 受 <transition mode="out-in"> 延迟挂载，需重试等待 #shops 出现
-function scrollToShops(attempt = 0) {
-  const el = document.querySelector('#shops')
-  if (el) {
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    return
-  }
-  if (attempt < 20) {
-    setTimeout(() => scrollToShops(attempt + 1), 80)
-  }
-}
-
-watch(
-  () => route.hash,
-  (hash) => {
-    if (hash !== '#shops') return
-    nextTick(() => scrollToShops())
-  }
-)
 
 watch(
   () => route.fullPath,

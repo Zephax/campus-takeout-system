@@ -43,7 +43,7 @@
           <!-- 商品缩略图 -->
           <div class="order-thumbs">
             <div v-for="item in (order.items || []).slice(0, 4)" :key="item.id" class="o-thumb">
-              <el-image v-if="item.productImage" :src="item.productImage" fit="cover" class="o-thumb-img">
+              <el-image v-if="item.productImage" :src="item.productImage" fit="cover" lazy class="o-thumb-img">
                 <template #error>
                   <span class="o-thumb-text">{{ (item.productName || '?').slice(0, 1) }}</span>
                 </template>

@@ -68,7 +68,7 @@
             <div v-if="message.products && message.products.length" class="rec-list">
               <div v-for="product in message.products" :key="product.id" class="rec">
                 <div class="rec-thumb">
-                  <el-image v-if="product.image" class="rec-img" :src="product.image" fit="cover">
+                  <el-image v-if="product.image" class="rec-img" :src="product.image" fit="cover" lazy>
                     <template #error>
                       <span class="rec-letter">{{ (product.name || '菜').slice(0, 1) }}</span>
                     </template>

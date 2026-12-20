@@ -46,8 +46,12 @@
         <el-table-column label="菜品" min-width="220">
           <template #default="{ row }">
             <div class="product-cell">
-              <div class="thumb" :style="row.image ? null : { background: thumbColor(row.id) }">
-                <img v-if="row.image" :src="row.image" alt="菜品图片" />
+              <div class="thumb" :style="{ background: thumbColor(row.id) }">
+                <el-image v-if="row.image" :src="row.image" fit="cover" lazy class="thumb-img">
+                  <template #error>
+                    <span class="thumb-letter">{{ (row.name || '菜').slice(0, 1) }}</span>
+                  </template>
+                </el-image>
                 <span v-else>{{ (row.name || '菜').slice(0, 1) }}</span>
               </div>
               <div class="product-meta">
@@ -159,7 +163,11 @@
             :on-change="handleImageChange"
           >
             <div v-if="form.image" class="preview" title="点击照片可更换">
-              <img :src="form.image" alt="菜品图片" />
+              <el-image :src="form.image" fit="cover" class="preview-img">
+                <template #error>
+                  <span class="preview-error">图片加载失败</span>
+                </template>
+              </el-image>
               <div class="preview-mask">
                 <span class="preview-tip">点击更换</span>
                 <el-button class="preview-remove" link type="danger" size="small" @click.stop="removeImage">
@@ -520,10 +528,14 @@ onMounted(loadProducts)
   font-size: 16px;
   overflow: hidden;
 }
-.thumb img {
+.thumb-img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  display: block;
+}
+.thumb-letter {
+  font-size: 16px;
+  color: #fff;
 }
 .product-meta {
   min-width: 0;
@@ -589,11 +601,14 @@ onMounted(loadProducts)
   border: 1px solid #ebeef5;
   cursor: pointer;
 }
-.preview img {
+.preview-img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
   display: block;
+}
+.preview-error {
+  font-size: 12px;
+  color: #909399;
 }
 .preview-mask {
   position: absolute;

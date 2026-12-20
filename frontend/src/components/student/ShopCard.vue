@@ -9,7 +9,11 @@
   >
     <div class="sc-head">
       <div class="sc-logo" :style="{ background: logoBg }">
-        <img v-if="shop.logo" :src="shop.logo" alt="" />
+        <el-image v-if="shop.logo" :src="shop.logo" fit="cover" lazy class="sc-logo-img">
+          <template #error>
+            <span>{{ (shop.shopName || '店').slice(0, 1) }}</span>
+          </template>
+        </el-image>
         <span v-else>{{ (shop.shopName || '店').slice(0, 1) }}</span>
       </div>
       <div class="sc-main">
@@ -98,10 +102,10 @@ const logoBg = computed(() => LOGO_BG[Number(props.shop.id || 0) % LOGO_BG.lengt
   flex-shrink: 0;
   overflow: hidden;
 }
-.sc-logo img {
+.sc-logo-img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  display: block;
 }
 .sc-main {
   min-width: 0;

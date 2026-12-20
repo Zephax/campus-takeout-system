@@ -1,7 +1,7 @@
 <template>
   <article class="food-card">
     <div class="fc-cover" @click="$emit('open', product)">
-      <el-image v-if="product.image" :src="product.image" fit="cover" class="fc-img">
+      <el-image v-if="product.image" :src="product.image" fit="cover" lazy class="fc-img">
         <template #error>
           <span class="fc-letter">{{ (product.name || '菜').slice(0, 1) }}</span>
         </template>

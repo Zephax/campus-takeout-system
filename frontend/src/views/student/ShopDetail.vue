@@ -94,7 +94,7 @@
           <div v-else class="product-list">
             <div v-for="product in visibleProducts" :key="product.id" class="product-item">
               <div class="thumb" @click="openDetail(product)">
-                <el-image v-if="product.image" :src="product.image" fit="cover" class="thumb-img">
+                <el-image v-if="product.image" :src="product.image" fit="cover" lazy class="thumb-img">
                   <template #error>
                     <span class="thumb-text">{{ (product.name || '?').slice(0, 1) }}</span>
                   </template>

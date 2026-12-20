@@ -72,12 +72,12 @@ const clone = (value) => JSON.parse(JSON.stringify(value))
 const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60 * 1000).toISOString()
 
 const seedProducts = () => [
-  { id: 1, shopId: DEMO_SHOP_ID, categoryId: 1, categoryName: '主食', name: '蛋炒饭', description: '粒粒分明，鸡蛋香浓郁', image: '', spicyLevel: 0, price: 12.0, stock: 100, sales: 320, status: 1 },
-  { id: 2, shopId: DEMO_SHOP_ID, categoryId: 1, categoryName: '主食', name: '牛肉面', description: '大块牛肉，汤浓味美', image: '', spicyLevel: 1, price: 15.0, stock: 80, sales: 210, status: 1 },
-  { id: 3, shopId: DEMO_SHOP_ID, categoryId: 2, categoryName: '小炒', name: '青椒肉丝', description: '家常下饭小炒，微辣', image: '', spicyLevel: 1, price: 16.0, stock: 60, sales: 180, status: 1 },
-  { id: 4, shopId: DEMO_SHOP_ID, categoryId: 2, categoryName: '小炒', name: '番茄炒蛋', description: '酸甜可口，老少皆宜', image: '', spicyLevel: 0, price: 13.0, stock: 70, sales: 260, status: 1 },
-  { id: 5, shopId: DEMO_SHOP_ID, categoryId: 3, categoryName: '饮品', name: '柠檬水', description: '清爽解腻，现泡柠檬', image: '', spicyLevel: 0, price: 5.0, stock: 200, sales: 400, status: 1 },
-  { id: 6, shopId: DEMO_SHOP_ID, categoryId: 6, categoryName: '小吃炸物', name: '炸鸡排', description: '现炸酥脆，配饭刚好', image: '', spicyLevel: 1, price: 9.0, stock: 45, sales: 330, status: 1 },
+  { id: 1, shopId: DEMO_SHOP_ID, categoryId: 1, categoryName: '主食', name: '蛋炒饭', description: '粒粒分明，鸡蛋香浓郁', image: '/images/products/staples/egg-fried-rice.webp', spicyLevel: 0, price: 12.0, stock: 100, sales: 320, status: 1 },
+  { id: 2, shopId: DEMO_SHOP_ID, categoryId: 1, categoryName: '主食', name: '牛肉面', description: '大块牛肉，汤浓味美', image: '/images/products/noodles/beef-noodles.webp', spicyLevel: 1, price: 15.0, stock: 80, sales: 210, status: 1 },
+  { id: 3, shopId: DEMO_SHOP_ID, categoryId: 2, categoryName: '小炒', name: '青椒肉丝', description: '家常下饭小炒，微辣', image: '/images/products/stir-fry/pepper-pork.webp', spicyLevel: 1, price: 16.0, stock: 60, sales: 180, status: 1 },
+  { id: 4, shopId: DEMO_SHOP_ID, categoryId: 2, categoryName: '小炒', name: '番茄炒蛋', description: '酸甜可口，老少皆宜', image: '/images/products/stir-fry/tomato-eggs.webp', spicyLevel: 0, price: 13.0, stock: 70, sales: 260, status: 1 },
+  { id: 5, shopId: DEMO_SHOP_ID, categoryId: 3, categoryName: '饮品', name: '柠檬水', description: '清爽解腻，现泡柠檬', image: '/images/products/drinks/lemon-water.webp', spicyLevel: 0, price: 5.0, stock: 200, sales: 400, status: 1 },
+  { id: 6, shopId: DEMO_SHOP_ID, categoryId: 6, categoryName: '小吃炸物', name: '炸鸡排', description: '现炸酥脆，配饭刚好', image: '/images/products/snacks/chicken-cutlet.webp', spicyLevel: 1, price: 9.0, stock: 45, sales: 330, status: 1 },
   { id: 7, shopId: DEMO_SHOP_ID, categoryId: 1, categoryName: '主食', name: '一荤一素套餐', description: '两菜一饭，午市限定', image: '', spicyLevel: 0, price: 18.0, stock: 30, sales: 96, status: 0 }
 ]
 

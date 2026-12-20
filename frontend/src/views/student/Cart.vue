@@ -52,7 +52,7 @@
         <div class="item-list">
           <div v-for="item in cart.items" :key="item.itemId" class="item">
             <div class="thumb">
-              <el-image v-if="item.image" :src="item.image" fit="cover" class="thumb-img">
+              <el-image v-if="item.image" :src="item.image" fit="cover" lazy class="thumb-img">
                 <template #error>
                   <span class="thumb-text">{{ (item.productName || '?').slice(0, 1) }}</span>
                 </template>

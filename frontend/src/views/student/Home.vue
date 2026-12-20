@@ -288,7 +288,11 @@ function tryScrollToShops() {
 watch(
   () => route.hash,
   (hash) => {
-    if (hash !== '#shops') return
+    if (hash !== '#shops') {
+      // hash 离开 #shops 时丢弃待执行的滚动意图，避免数据加载完成后仍滚到店铺区
+      shopsScrollPending = false
+      return
+    }
     shopsScrollPending = true
     tryScrollToShops()
   }

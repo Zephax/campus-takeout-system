@@ -154,6 +154,12 @@
   border: 1px solid var(--s-border);
 }
 
+/* —— 页面底部存在吸底结算条时，AI 悬浮入口上移避让，避免遮挡“去结算”按钮 —— */
+.student-app:has(.cart-bar) .s-ai-float,
+.student-app:has(.bottom-bar) .s-ai-float {
+  bottom: 108px;
+}
+
 /* —— 路由切换过渡沿用全局 fade-slide —— */
 @media (max-width: 768px) {
   .student-app .s-page {

@@ -342,6 +342,7 @@ async function handleQuantityChange(item, value, oldValue) {
   try {
     const view = await updateCartItem(item.itemId, target)
     replaceCart(view)
+    window.dispatchEvent(new Event('cart-updated'))
   } catch (error) {
     item.quantity = oldValue || 1
   } finally {

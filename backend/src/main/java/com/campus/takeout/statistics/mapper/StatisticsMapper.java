@@ -64,9 +64,10 @@ public interface StatisticsMapper {
 
     /**
      * 销售趋势：按天聚合已支付订单，只返回有数据的日期，缺失日期由 Service 补 0。
+     * 日期列别名必须与 SalesPoint.date 同名，否则 MyBatis 自动映射会得到 null。
      */
     @Select("""
-            SELECT DATE_FORMAT(o.create_time, '%Y-%m-%d') AS statDate,
+            SELECT DATE_FORMAT(o.create_time, '%Y-%m-%d') AS `date`,
                    COALESCE(SUM(o.pay_amount), 0) AS salesAmount,
                    COUNT(*) AS orderCount
             FROM orders o
@@ -77,7 +78,7 @@ public interface StatisticsMapper {
               AND o.order_status NOT IN ('CANCELLED', 'REJECTED')
               AND o.create_time >= #{startDate}
             GROUP BY DATE_FORMAT(o.create_time, '%Y-%m-%d')
-            ORDER BY statDate
+            ORDER BY `date`
             """)
     List<SalesPoint> selectSales(@Param("userId") Long userId, @Param("startDate") LocalDate startDate);
 

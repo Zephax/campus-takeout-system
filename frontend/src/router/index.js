@@ -25,7 +25,7 @@ const routes = [
       { path: 'shop/:id', name: 'ShopDetail', component: () => import('@/views/student/ShopDetail.vue'), meta: { title: '店铺详情', roles: ['STUDENT'] } },
       { path: 'cart', name: 'Cart', component: () => import('@/views/student/Cart.vue'), meta: { title: '购物车', roles: ['STUDENT'] } },
       { path: 'orders', name: 'Orders', component: () => import('@/views/student/Orders.vue'), meta: { title: '我的订单', roles: ['STUDENT'] } },
-      { path: 'ai', name: 'AiAssistant', component: () => import('@/views/student/AiAssistant.vue'), meta: { title: 'AI 点餐助手', roles: ['STUDENT'] } }
+      { path: 'ai', name: 'AiAssistant', component: () => import('@/views/student/AiAssistant.vue'), meta: { title: '福小厨', roles: ['STUDENT'] } }
     ]
   },
   {

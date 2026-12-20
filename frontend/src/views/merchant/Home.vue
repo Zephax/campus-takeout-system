@@ -294,8 +294,8 @@
         </el-card>
 
         <el-row :gutter="16" v-loading="loading">
-          <el-col v-for="card in statCards" :key="card.label" :xs="12" :sm="12" :lg="6" class="stat-col">
-            <el-card shadow="never" class="stat-card tech-card">
+          <el-col v-for="card in statCards" :key="card.key" :xs="12" :sm="12" :lg="6" class="stat-col">
+            <el-card shadow="never" class="stat-card tech-card" :class="card.tone">
               <div class="stat">
                 <div class="label">{{ card.label }}</div>
                 <div class="value mono">{{ card.value }}</div>
@@ -433,10 +433,10 @@ const salesTrend = ref([])
 const hotProducts = ref([])
 
 const statCards = computed(() => [
-  { label: '今日销售额', value: `¥${formatMoney(overview.value.todaySales)}`, extra: '不含已拒单' },
-  { label: '今日订单量', value: `${overview.value.todayOrders} 单`, extra: `已完成 ${overview.value.completedOrders} 单` },
-  { label: '待接单', value: `${overview.value.pendingOrders} 单`, extra: '超时未接单会影响评分' },
-  { label: '热销菜品', value: overview.value.hotProductName, extra: '按累计销量统计' }
+  { key: 'sales', tone: 'tone-sales', label: '今日销售额', value: `¥${formatMoney(overview.value.todaySales)}`, extra: '不含已拒单' },
+  { key: 'orders', tone: 'tone-orders', label: '今日订单量', value: `${overview.value.todayOrders} 单`, extra: `已完成 ${overview.value.completedOrders} 单` },
+  { key: 'pending', tone: 'tone-pending', label: '待接单', value: `${overview.value.pendingOrders} 单`, extra: '超时未接单会影响评分' },
+  { key: 'hot', tone: 'tone-hot', label: '热销菜品', value: overview.value.hotProductName, extra: '按累计销量统计' }
 ])
 
 const shopLogo = ref('')
@@ -472,32 +472,32 @@ const salesOption = computed(() => {
         return `<div style="margin-bottom:4px">${items[0].axisValue}</div>${rows.join('<br/>')}`
       }
     },
-    legend: { data: ['销售额', '订单量'], textStyle: { color: '#5b6472' } },
+    legend: { data: ['销售额', '订单量'], textStyle: { color: '#6b6156' } },
     xAxis: {
       type: 'category',
       boundaryGap: false,
       data: points.map((p) => p.date),
       axisLine: { lineStyle: { color: '#e8e4dc' } },
-      axisLabel: { color: '#8a94a6' }
+      axisLabel: { color: '#9a8c7e' }
     },
     yAxis: [
       {
         type: 'value',
         name: '销售额(¥)',
-        nameTextStyle: { color: '#ff7a00' },
+        nameTextStyle: { color: '#f97316' },
         splitLine: { lineStyle: { color: '#f4f2ee' } },
-        axisLine: { show: true, lineStyle: { color: '#ff7a00' } },
-        axisLabel: { color: '#ff7a00' }
+        axisLine: { show: true, lineStyle: { color: '#f97316' } },
+        axisLabel: { color: '#f97316' }
       },
       {
         type: 'value',
         name: '订单量',
         minInterval: 1,
-        nameTextStyle: { color: '#ffc300' },
+        nameTextStyle: { color: '#ffb547' },
         splitLine: { show: false },
-        axisLine: { show: true, lineStyle: { color: '#ffc300' } },
+        axisLine: { show: true, lineStyle: { color: '#ffb547' } },
         axisLabel: {
-          color: '#ffc300',
+          color: '#ffb547',
           formatter: (value) => (Number.isInteger(value) ? value : '')
         }
       }
@@ -510,8 +510,8 @@ const salesOption = computed(() => {
         symbol: 'circle',
         symbolSize: 7,
         data: salesAmounts,
-        lineStyle: { width: 3, color: '#ff7a00' },
-        itemStyle: { color: '#ffb020', borderColor: '#fff', borderWidth: 2 },
+        lineStyle: { width: 3, color: '#f97316' },
+        itemStyle: { color: '#ffb547', borderColor: '#fff', borderWidth: 2 },
         areaStyle: {
           color: {
             type: 'linear',
@@ -520,8 +520,8 @@ const salesOption = computed(() => {
             x2: 0,
             y2: 1,
             colorStops: [
-              { offset: 0, color: 'rgba(255, 122, 0, 0.3)' },
-              { offset: 1, color: 'rgba(255, 195, 0, 0.02)' }
+              { offset: 0, color: 'rgba(249, 115, 22, 0.26)' },
+              { offset: 1, color: 'rgba(255, 181, 71, 0.02)' }
             ]
           }
         }
@@ -533,8 +533,8 @@ const salesOption = computed(() => {
         yAxisIndex: 1,
         symbol: 'none',
         data: orderCounts,
-        lineStyle: { width: 2, color: '#ffc300', type: 'dashed' },
-        itemStyle: { color: '#ffc300' }
+        lineStyle: { width: 2, color: '#ffb547', type: 'dashed' },
+        itemStyle: { color: '#ffb547' }
       }
     ]
   }
@@ -549,7 +549,7 @@ const hotOption = computed(() => {
     xAxis: {
       type: 'value',
       splitLine: { lineStyle: { color: '#f4f2ee' } },
-      axisLabel: { color: '#8a94a6' }
+      axisLabel: { color: '#9a8c7e' }
     },
     yAxis: {
       type: 'category',
@@ -572,8 +572,8 @@ const hotOption = computed(() => {
             x2: 1,
             y2: 0,
             colorStops: [
-              { offset: 0, color: '#ffc300' },
-              { offset: 1, color: '#ff7a00' }
+              { offset: 0, color: '#ffb547' },
+              { offset: 1, color: '#f97316' }
             ]
           }
         }
@@ -855,7 +855,7 @@ onMounted(init)
   box-shadow: 0 8px 20px rgba(217, 72, 72, 0.28);
 }
 .state-hero.pending .hero-badge {
-  background: linear-gradient(135deg, #ffc300, #ff8a00);
+  background: linear-gradient(135deg, var(--warm-gold, #ffb547), var(--warm-orange, #f97316));
 }
 .state-hero h3 {
   margin: 0 0 8px;
@@ -1012,7 +1012,7 @@ onMounted(init)
 .uploader-placeholder {
   width: 112px;
   height: 112px;
-  border: 1px dashed #dcdfe6;
+  border: 1px dashed #e6d9c8;
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
@@ -1021,7 +1021,7 @@ onMounted(init)
   gap: 4px;
   padding: 8px;
   color: var(--text-secondary);
-  background: #fafafa;
+  background: #fffbf6;
   transition: border-color 0.2s;
 }
 .uploader-placeholder:hover {
@@ -1038,7 +1038,7 @@ onMounted(init)
   font-size: 10px;
   text-align: center;
   line-height: 1.4;
-  color: #a8abb2;
+  color: #b0a294;
 }
 .hint {
   margin-bottom: 12px;
@@ -1114,6 +1114,10 @@ onMounted(init)
 .stat-col {
   margin-bottom: 16px;
 }
+.stat-card {
+  background: linear-gradient(180deg, #ffffff 0%, var(--warm-cream, #fff8ef) 100%);
+  border-color: #f3e8d8;
+}
 .stat {
   text-align: center;
   padding: 4px 0;
@@ -1131,9 +1135,21 @@ onMounted(init)
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.stat-card.tone-sales .value {
+  color: var(--warm-tomato, #e85d3f);
+}
+.stat-card.tone-orders .value {
+  color: var(--warm-caramel-orange, #c2571a);
+}
+.stat-card.tone-pending .value {
+  color: var(--brand-primary);
+}
+.stat-card.tone-hot .value {
+  color: var(--warm-caramel, #8a5636);
+}
 .extra {
   margin-top: 6px;
-  color: #c0c4cc;
+  color: #a89a8c;
   font-size: 12px;
 }
 .quick-card {
@@ -1159,7 +1175,7 @@ onMounted(init)
 }
 .quick-item:hover {
   border-color: var(--brand-primary);
-  box-shadow: 0 2px 12px rgba(255, 122, 0, 0.15);
+  box-shadow: 0 2px 12px rgba(249, 115, 22, 0.15);
 }
 .quick-item .icon {
   font-size: 22px;

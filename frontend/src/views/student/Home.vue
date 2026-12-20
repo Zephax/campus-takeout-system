@@ -82,11 +82,11 @@
       <div class="ai-entry-left">
         <span class="ai-icon">✨</span>
         <div>
-          <div class="ai-title">不知道吃什么？让 AI 帮你推荐</div>
-          <div class="ai-desc">告诉我预算和口味，AI 点餐助手从真实在售菜品里帮你挑</div>
+          <div class="ai-title">不知道吃什么？让福小厨帮你推荐</div>
+          <div class="ai-desc">告诉我预算和口味，福小厨从真实在售菜品里帮你挑</div>
         </div>
       </div>
-      <el-button type="primary" size="large" round @click="router.push('/student/ai')">去试试 AI 点餐</el-button>
+      <el-button type="primary" size="large" round @click="router.push('/student/ai')">去试试福小厨</el-button>
     </section>
 
     <!-- F. 店铺推荐 -->
@@ -151,7 +151,7 @@ import { getShopList, getShopProducts } from '@/api/shop'
 import { addCartItem } from '@/api/cart'
 import { apiStatus } from '@/api/mock'
 import { isDemoMode } from '@/utils/demo'
-import { categoryNameOf, categoryIconOf } from '@/utils/category'
+import { categoryNameOf, categoryIconOf, homeCategoryOf } from '@/utils/category'
 
 const route = useRoute()
 const router = useRouter()
@@ -173,15 +173,17 @@ const hint = computed(() => {
   return ''
 })
 
-/* —— 分类：由真实菜品数据聚合（后端无全局分类接口） —— */
+/* —— 首页分类：细分分类归并为 6 个粗分类，由真实菜品数据聚合 —— */
 const categories = computed(() => {
   const counter = new Map()
   products.value.forEach((product) => {
-    const name = categoryNameOf(product)
+    const name = homeCategoryOf(product)
+    if (name === '其他') return
     counter.set(name, (counter.get(name) || 0) + 1)
   })
   return [...counter.entries()]
     .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
     .map(([name]) => ({ id: name, name, icon: categoryIconOf(name) }))
 })
 
@@ -204,7 +206,7 @@ const hotKeywords = computed(() => {
 const hotDishes = computed(() => {
   const text = keyword.value.trim()
   return products.value
-    .filter((product) => activeCategory.value === 'all' || categoryNameOf(product) === activeCategory.value)
+    .filter((product) => activeCategory.value === 'all' || homeCategoryOf(product) === activeCategory.value)
     .filter((product) => {
       if (!text) return true
       return `${product.name || ''}${product.description || ''}${product.shopName || ''}${categoryNameOf(product)}`.includes(text)

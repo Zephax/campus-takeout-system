@@ -6,13 +6,14 @@
    ============================================================ */
 
 .auth-theme {
-  --a-primary: #f28c45;
-  --a-primary-hover: #e97f35;
-  --a-primary-active: #dd742b;
-  --a-deep: #9c542e;
+  --a-primary: #f97316;
+  --a-primary-hover: #ea580c;
+  --a-primary-active: #d94f0a;
+  --a-gold: #ffb547;
+  --a-deep: #8a5636;
   --a-deep-soft: #b46b42;
-  --a-bg: #fff9f3;
-  --a-paper: #f7ecdf;
+  --a-bg: #fff8ef;
+  --a-paper: #f9ecdc;
   --a-card: #ffffff;
   --a-field: #ffffff;
   --a-text: #302820;
@@ -25,13 +26,13 @@
   --a-success: #4f8a65;
 
   /* Element Plus 令牌局部覆盖 */
-  --el-color-primary: #f28c45;
-  --el-color-primary-light-3: #f6a56d;
-  --el-color-primary-light-5: #f9c29c;
-  --el-color-primary-light-7: #fce0cc;
-  --el-color-primary-light-8: #fdeee2;
-  --el-color-primary-light-9: #fef6ef;
-  --el-color-primary-dark-2: #9c542e;
+  --el-color-primary: #f97316;
+  --el-color-primary-light-3: #fb923c;
+  --el-color-primary-light-5: #fdba74;
+  --el-color-primary-light-7: #fed7aa;
+  --el-color-primary-light-8: #ffedd5;
+  --el-color-primary-light-9: #fff7ed;
+  --el-color-primary-dark-2: #ea580c;
   --el-color-danger: #c0563b;
   --el-color-error: #c0563b;
   --el-text-color-primary: #302820;
@@ -56,7 +57,10 @@
   min-height: 100%;
   min-height: 100dvh;
   overflow-x: hidden;
-  background: var(--a-bg);
+  background:
+    radial-gradient(900px 520px at 92% 6%, rgba(255, 181, 71, 0.2), transparent 62%),
+    radial-gradient(760px 520px at 4% 98%, rgba(253, 186, 116, 0.16), transparent 60%),
+    linear-gradient(140deg, #fffaf3 0%, var(--a-bg) 48%, #fff0e0 100%);
 }
 
 /* —— 注册页：表单更长，左右各半并在桌面端吸顶左侧品牌 —— */
@@ -81,11 +85,25 @@
   align-items: center;
   justify-content: center;
   padding: 48px clamp(36px, 5.5vw, 84px);
-  background: var(--a-bg);
+  background: transparent;
+}
+/* 表单区角落的淡暖橙光晕，作为少量暖色装饰，不新增 DOM */
+.auth-theme .form-panel::before {
+  content: '';
+  position: absolute;
+  right: -120px;
+  bottom: -140px;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 181, 71, 0.18), transparent 68%);
+  pointer-events: none;
 }
 
 /* 右侧表单区不再使用白卡片，保持纸面上的呼吸感 */
 .auth-theme .auth-card {
+  position: relative;
+  z-index: 1;
   width: 400px;
   max-width: 100%;
   padding: 0;
@@ -121,12 +139,13 @@
   height: 36px;
   border-radius: 10px;
   object-fit: cover;
+  box-shadow: 0 0 0 2px rgba(255, 181, 71, 0.4);
 }
 .auth-theme .mobile-brand-name {
   font-size: 18px;
   font-weight: 800;
   letter-spacing: 1.5px;
-  color: var(--a-text);
+  color: var(--a-deep);
 }
 
 /* —— 标题区 —— */
@@ -199,7 +218,7 @@
   background-color: #fff;
   box-shadow:
     0 0 0 1px var(--a-primary) inset,
-    0 0 0 4px rgba(242, 140, 69, 0.13) !important;
+    0 0 0 4px rgba(249, 115, 22, 0.13) !important;
 }
 .auth-theme .el-input__inner {
   color: var(--a-text);
@@ -238,7 +257,7 @@
     0 0 0 4px rgba(192, 86, 59, 0.12) !important;
 }
 
-/* —— 主按钮：纯色品牌橙 + 深咖文字，无廉价渐变 ——
+/* —— 主按钮：柔和暖橙渐变 + 深咖文字，温暖但不刺眼 ——
    选择器需覆盖 base.css 的全局主按钮渐变规则，故保留 :not() 链提高优先级 */
 .auth-theme .el-button.auth-submit {
   width: 100%;
@@ -248,35 +267,35 @@
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 2px;
-  transition: background-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
+  transition: background-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease, filter 0.22s ease;
 }
 .auth-theme .el-button--primary.auth-submit:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled) {
-  background: var(--a-primary);
+  background: linear-gradient(135deg, #ffb26b 0%, #f97316 100%);
   border-color: transparent;
   color: var(--a-ink);
-  box-shadow: 0 8px 18px -8px rgba(156, 84, 46, 0.45);
+  box-shadow: 0 8px 18px -8px rgba(234, 88, 12, 0.5);
 }
 .auth-theme .el-button--primary.auth-submit:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled):hover,
 .auth-theme .el-button--primary.auth-submit:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled):focus-visible {
-  background: var(--a-primary-hover);
+  background: linear-gradient(135deg, #ffbb7d 0%, #ea580c 100%);
   color: var(--a-ink);
   filter: none;
   transform: translateY(-1px);
-  box-shadow: 0 12px 22px -8px rgba(156, 84, 46, 0.5);
+  box-shadow: 0 12px 22px -8px rgba(234, 88, 12, 0.55);
 }
 .auth-theme .el-button--primary.auth-submit:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled):active {
-  background: var(--a-primary-active);
+  background: linear-gradient(135deg, #fb923c 0%, #d94f0a 100%);
   color: var(--a-ink);
   filter: none;
   transform: translateY(0);
-  box-shadow: 0 6px 12px -6px rgba(156, 84, 46, 0.4);
+  box-shadow: 0 6px 12px -6px rgba(234, 88, 12, 0.42);
 }
 .auth-theme .el-button.auth-submit:focus-visible {
   outline: 2px solid var(--a-deep);
   outline-offset: 2px;
 }
 .auth-theme .el-button.auth-submit.is-loading {
-  background: #f3a570;
+  background: linear-gradient(135deg, #ffcf9e 0%, #fb923c 100%);
   border-color: transparent;
   color: var(--a-ink);
   filter: none;

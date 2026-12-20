@@ -73,7 +73,7 @@ const points = ['校园精选美食', '便捷下单', '订单进度可查']
   display: flex;
   min-width: 0;
   overflow: hidden;
-  background: var(--a-paper);
+  background: linear-gradient(155deg, #fdf4e8 0%, var(--a-paper) 52%, #f8e3ca 100%);
 }
 /* 右上角淡几何圆环，增加编辑感但不过度装饰 */
 .auth-brand::before {
@@ -116,7 +116,9 @@ const points = ['校园精选美食', '便捷下单', '订单进度可查']
   height: 40px;
   border-radius: 11px;
   object-fit: cover;
-  box-shadow: 0 4px 12px rgba(156, 84, 46, 0.16);
+  box-shadow:
+    0 4px 12px rgba(156, 84, 46, 0.18),
+    0 0 0 2px rgba(255, 181, 71, 0.4);
 }
 .ab-name {
   display: flex;
@@ -127,21 +129,21 @@ const points = ['校园精选美食', '便捷下单', '订单进度可查']
   font-size: 20px;
   font-weight: 800;
   letter-spacing: 2px;
-  color: var(--a-text);
+  color: var(--a-deep);
 }
 .ab-en {
   margin-top: 3px;
   font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: 2.6px;
-  color: var(--a-text-2);
+  color: var(--a-deep-soft);
 }
 .ab-top-note {
   padding-left: 14px;
-  border-left: 1px solid rgba(156, 84, 46, 0.22);
+  border-left: 1px solid rgba(249, 115, 22, 0.28);
   font-size: 12px;
   letter-spacing: 1px;
-  color: var(--a-text-2);
+  color: var(--a-deep-soft);
   white-space: nowrap;
 }
 
@@ -252,8 +254,9 @@ const points = ['校园精选美食', '便捷下单', '订单进度可查']
   gap: 7px;
   padding: 7px 12px;
   border-radius: 999px;
-  background: rgba(255, 249, 243, 0.92);
-  color: #5c3a22;
+  background: rgba(255, 249, 243, 0.94);
+  border: 1px solid rgba(255, 181, 71, 0.45);
+  color: #6b4024;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.5px;
@@ -265,7 +268,7 @@ const points = ['校园精选美食', '便捷下单', '订单进度可查']
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--a-primary);
+  background: var(--a-gold);
   flex-shrink: 0;
 }
 

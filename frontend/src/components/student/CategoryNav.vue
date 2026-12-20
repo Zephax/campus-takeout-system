@@ -27,13 +27,9 @@ defineEmits(['select'])
 <style scoped>
 .cat-nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
-  overflow-x: auto;
   padding: 4px 2px 6px;
-  scrollbar-width: none;
-}
-.cat-nav::-webkit-scrollbar {
-  display: none;
 }
 .cat-item {
   display: inline-flex;
@@ -52,16 +48,16 @@ defineEmits(['select'])
   transition: all 0.2s ease;
 }
 .cat-item:hover {
-  border-color: #ffd58a;
-  color: var(--s-brown);
+  border-color: #ffcf8a;
+  color: var(--s-caramel);
   background: var(--s-bg-cream);
 }
 .cat-item.active {
   border-color: transparent;
-  background: linear-gradient(135deg, #ffb52e, #ff8a24);
+  background: linear-gradient(135deg, var(--warm-gold, #ffb547), var(--warm-orange, #f97316));
   color: #5a2d12;
   font-weight: 700;
-  box-shadow: 0 6px 16px rgba(255, 138, 36, 0.26);
+  box-shadow: 0 6px 16px rgba(249, 115, 22, 0.26);
 }
 .cat-emoji {
   font-size: 16px;

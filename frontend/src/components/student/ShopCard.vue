@@ -59,7 +59,7 @@ const props = defineProps({
 })
 defineEmits(['open'])
 
-const LOGO_BG = ['#ffb52e', '#ff8a24', '#f08a4b', '#e5895c', '#f2a03d', '#e0703c']
+const LOGO_BG = ['#f97316', '#ffb547', '#e85d3f', '#c2571a', '#e5895c', '#8a5636']
 const logoBg = computed(() => LOGO_BG[Number(props.shop.id || 0) % LOGO_BG.length])
 </script>
 
@@ -70,8 +70,8 @@ const logoBg = computed(() => LOGO_BG[Number(props.shop.id || 0) % LOGO_BG.lengt
   flex-direction: column;
   height: 100%;
   padding: 18px;
-  background: var(--s-bg-card);
-  border: 1px solid var(--s-border);
+  background: linear-gradient(180deg, #ffffff 0%, #fffaf4 100%);
+  border: 1px solid #f3e8d8;
   border-radius: var(--s-radius-lg);
   box-shadow: var(--s-shadow-card);
   cursor: pointer;
@@ -81,7 +81,7 @@ const logoBg = computed(() => LOGO_BG[Number(props.shop.id || 0) % LOGO_BG.lengt
 .shop-card:hover,
 .shop-card:focus-visible {
   transform: translateY(-3px);
-  border-color: #ffd58a;
+  border-color: #ffcf8a;
   box-shadow: var(--s-shadow-hover);
 }
 .sc-head {
@@ -198,8 +198,8 @@ const logoBg = computed(() => LOGO_BG[Number(props.shop.id || 0) % LOGO_BG.lengt
 .sc-tag {
   padding: 3px 9px;
   border-radius: 6px;
-  background: var(--s-bg-cream);
-  color: #a4601e;
+  background: #fff4dd;
+  color: var(--s-caramel);
   font-size: 11px;
   font-weight: 600;
 }

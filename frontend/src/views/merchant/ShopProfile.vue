@@ -511,7 +511,7 @@ onMounted(loadAll)
   flex-wrap: wrap;
 }
 .price {
-  color: var(--brand-price);
+  color: var(--warm-caramel-orange, #c2571a);
   font-weight: 600;
 }
 .muted {
@@ -554,7 +554,7 @@ onMounted(loadAll)
   padding: 8px 10px;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
-  background: #fcfbf9;
+  background: #fdfaf6;
 }
 .change-label {
   min-width: 64px;
@@ -649,7 +649,7 @@ onMounted(loadAll)
 .uploader-placeholder {
   width: 112px;
   height: 112px;
-  border: 1px dashed #dcdfe6;
+  border: 1px dashed #e6d9c8;
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
@@ -658,7 +658,7 @@ onMounted(loadAll)
   gap: 4px;
   padding: 8px;
   color: var(--text-secondary);
-  background: #fafafa;
+  background: #fffbf6;
   transition: border-color 0.2s;
 }
 .uploader-placeholder:hover {
@@ -675,7 +675,7 @@ onMounted(loadAll)
   font-size: 10px;
   text-align: center;
   line-height: 1.4;
-  color: #a8abb2;
+  color: #b0a294;
 }
 @media (max-width: 768px) {
   .page-container {

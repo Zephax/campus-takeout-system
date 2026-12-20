@@ -382,7 +382,7 @@ onMounted(loadData)
 }
 .back-link:hover {
   color: var(--s-orange);
-  border-color: #ffd58a;
+  border-color: #ffcf8a;
   background: var(--s-bg-cream);
 }
 .hint {
@@ -404,14 +404,14 @@ onMounted(loadData)
   width: 68px;
   height: 68px;
   border-radius: 18px;
-  background: linear-gradient(135deg, #ffd36a, #ff8a24);
+  background: linear-gradient(135deg, var(--warm-gold, #ffb547), var(--warm-orange, #f97316));
   color: #fff;
   font-size: 30px;
   font-weight: 800;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 18px rgba(255, 138, 36, 0.3);
+  box-shadow: 0 8px 18px rgba(249, 115, 22, 0.3);
 }
 .sh-info {
   flex: 1;
@@ -519,13 +519,13 @@ onMounted(loadData)
 }
 .cat-btn:hover {
   background: var(--s-bg-cream);
-  color: var(--s-brown);
+  color: var(--s-caramel);
 }
 .cat-btn.active {
-  background: linear-gradient(135deg, #ffb52e, #ff8a24);
+  background: linear-gradient(135deg, var(--warm-gold, #ffb547), var(--warm-orange, #f97316));
   color: #5a2d12;
   font-weight: 700;
-  box-shadow: 0 4px 12px rgba(255, 138, 36, 0.24);
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.24);
 }
 .cat-emoji {
   font-size: 16px;
@@ -575,7 +575,7 @@ onMounted(loadData)
   width: 84px;
   height: 84px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #fff3d6, #ffe2b0);
+  background: linear-gradient(135deg, #fff6e3, #ffe9c7);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -674,7 +674,7 @@ onMounted(loadData)
   flex-shrink: 0;
 }
 .price {
-  color: var(--s-orange);
+  color: var(--s-price);
   font-weight: 800;
   font-size: 18px;
   line-height: 1;
@@ -694,7 +694,7 @@ onMounted(loadData)
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: 12px;
-  background: linear-gradient(135deg, #fff3d6, #ffe2b0);
+  background: linear-gradient(135deg, #fff6e3, #ffe9c7);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -709,7 +709,7 @@ onMounted(loadData)
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--s-orange);
+  color: var(--s-price);
   font-size: 22px;
   font-weight: 800;
 }

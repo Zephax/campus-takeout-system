@@ -60,8 +60,8 @@ const spicyLabel = computed(() => SPICY[Number(props.product.spicyLevel)] || '')
 .food-card {
   display: flex;
   flex-direction: column;
-  background: var(--s-bg-card);
-  border: 1px solid var(--s-border);
+  background: linear-gradient(180deg, #ffffff 0%, #fffaf4 100%);
+  border: 1px solid #f3e8d8;
   border-radius: var(--s-radius-lg);
   overflow: hidden;
   box-shadow: var(--s-shadow-card);
@@ -69,14 +69,14 @@ const spicyLabel = computed(() => SPICY[Number(props.product.spicyLevel)] || '')
 }
 .food-card:hover {
   transform: translateY(-3px);
-  border-color: #ffd58a;
+  border-color: #ffcf8a;
   box-shadow: var(--s-shadow-hover);
 }
 .fc-cover {
   position: relative;
   width: 100%;
   aspect-ratio: 1 / 1;
-  background: linear-gradient(135deg, #fff3d6, #ffe2b0);
+  background: linear-gradient(135deg, #fff6e3, #ffe9c7);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -101,7 +101,7 @@ const spicyLabel = computed(() => SPICY[Number(props.product.spicyLevel)] || '')
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.92);
-  color: #e0523a;
+  color: var(--s-price);
   font-size: 11px;
   font-weight: 700;
 }
@@ -144,7 +144,7 @@ const spicyLabel = computed(() => SPICY[Number(props.product.spicyLevel)] || '')
   color: var(--s-text-muted);
 }
 .fc-rating {
-  color: var(--s-orange);
+  color: #b45309;
   font-weight: 700;
 }
 .fc-shop {
@@ -161,7 +161,7 @@ const spicyLabel = computed(() => SPICY[Number(props.product.spicyLevel)] || '')
   padding-top: 10px;
 }
 .fc-price {
-  color: var(--s-orange);
+  color: var(--s-price);
   font-size: 19px;
   font-weight: 800;
   line-height: 1;

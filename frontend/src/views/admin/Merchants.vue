@@ -835,7 +835,7 @@ onMounted(loadMerchants)
 }
 .shop-name {
   margin-top: 2px;
-  color: #7a879c;
+  color: #9a8c7e;
   font-size: 12px;
 }
 .muted {

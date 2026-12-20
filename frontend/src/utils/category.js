@@ -50,12 +50,46 @@ export const CATEGORY_ICONS = {
   沙拉: '🥗',
   三明治: '🥪',
   面食: '🍜',
-  套餐: '🍱'
+  套餐: '🍱',
+  小炒香锅: '🥘',
+  饮品轻食: '🥤'
+}
+
+/* 首页粗分类：把细分分类归并为 6 个大类，店铺详情页仍用细分分类 */
+export const HOME_CATEGORY_MAP = {
+  主食: '主食',
+  盖浇饭: '主食',
+  套餐: '主食',
+  手工面: '面食',
+  盖浇面: '面食',
+  陕味小面: '面食',
+  面食: '面食',
+  小炒: '小炒香锅',
+  招牌香锅: '小炒香锅',
+  香锅: '小炒香锅',
+  香锅配菜: '小炒香锅',
+  小吃炸物: '小吃炸物',
+  特色小吃: '小吃炸物',
+  小吃: '小吃炸物',
+  汤粥: '汤粥',
+  饮品: '饮品轻食',
+  饮品小吃: '饮品轻食',
+  鲜榨果汁: '饮品轻食',
+  咖啡茶饮: '饮品轻食',
+  沙拉轻食: '饮品轻食',
+  低脂沙拉: '饮品轻食',
+  谷物轻食: '饮品轻食',
+  沙拉: '饮品轻食',
+  三明治: '饮品轻食'
 }
 
 export function categoryNameOf(product) {
   if (!product) return '其他'
   return product.categoryName || CATEGORY_NAME_MAP[product.categoryId] || '其他'
+}
+
+export function homeCategoryOf(product) {
+  return HOME_CATEGORY_MAP[categoryNameOf(product)] || '其他'
 }
 
 export function categoryIconOf(name) {

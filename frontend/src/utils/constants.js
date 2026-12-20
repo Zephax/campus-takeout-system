@@ -21,7 +21,7 @@ export const MENU_BY_ROLE = {
     { path: '/student/home', title: '店铺列表', icon: 'Shop' },
     { path: '/student/cart', title: '购物车', icon: 'ShoppingCart' },
     { path: '/student/orders', title: '我的订单', icon: 'Tickets' },
-    { path: '/student/ai', title: 'AI 点餐助手', icon: 'MagicStick' }
+    { path: '/student/ai', title: '福小厨', icon: 'MagicStick' }
   ],
   MERCHANT: [
     { path: '/merchant/home', title: '商家首页', icon: 'DataLine' },

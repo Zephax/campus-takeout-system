@@ -392,7 +392,7 @@ onMounted(loadOrders)
 }
 .sub {
   margin: 0;
-  color: #909399;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 .hint {
@@ -417,7 +417,7 @@ onMounted(loadOrders)
   padding: 0 18px;
   margin-right: 8px;
   border-radius: 999px;
-  background: #f4f7fe;
+  background: #fbf4ea;
   color: var(--text-regular);
   font-size: 13px;
   transition: all 0.2s ease;
@@ -428,7 +428,7 @@ onMounted(loadOrders)
 .status-tabs :deep(.el-tabs__item.is-active) {
   background: var(--grad-brand-btn);
   color: #fff;
-  box-shadow: 0 6px 16px rgba(255, 122, 0, 0.3);
+  box-shadow: 0 6px 16px rgba(249, 115, 22, 0.3);
 }
 .order-no {
   font-size: 13px;
@@ -473,7 +473,7 @@ onMounted(loadOrders)
   font-size: 12px;
 }
 .amount {
-  color: #f56c6c;
+  color: var(--warm-caramel-orange, #c2571a);
   font-weight: 600;
 }
 .pager {
@@ -487,7 +487,7 @@ onMounted(loadOrders)
   margin-top: 16px;
   padding: 14px 16px;
   background: linear-gradient(180deg, #fffbf5 0%, #fff3e3 100%);
-  border: 1px solid #ffe3c2;
+  border: 1px solid #f5ddb0;
   border-radius: 12px;
 }
 .line {
@@ -500,11 +500,11 @@ onMounted(loadOrders)
 .line.total {
   margin: 10px 0 0;
   padding-top: 10px;
-  border-top: 1px dashed #dcdfe6;
+  border-top: 1px dashed #e6d3b8;
   color: #303133;
 }
 .pay {
-  color: #f56c6c;
+  color: var(--warm-caramel-orange, #c2571a);
   font-weight: 600;
 }
 </style>

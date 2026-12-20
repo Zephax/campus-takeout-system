@@ -118,7 +118,7 @@ function handleLogout() {
   border-radius: 12px;
   object-fit: cover;
   flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(255, 138, 0, 0.35);
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3);
 }
 .brand-text {
   display: flex;
@@ -185,7 +185,7 @@ function handleLogout() {
   transition: transform 0.2s ease, color 0.2s ease;
 }
 .side-menu :deep(.el-menu-item:hover) {
-  background: #fff8ec;
+  background: var(--warm-cream, #fff8ef);
   color: var(--text-primary);
 }
 .side-menu :deep(.el-menu-item:hover .el-icon) {
@@ -210,7 +210,7 @@ function handleLogout() {
   height: 20px;
   border-radius: 2px;
   background: var(--brand-primary);
-  box-shadow: 0 0 8px rgba(255, 122, 0, 0.45);
+  box-shadow: 0 0 8px rgba(249, 115, 22, 0.4);
 }
 
 /* —— 底部用户卡片 —— */
@@ -224,21 +224,21 @@ function handleLogout() {
   gap: 10px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: #f7f7f8;
-  border: 1px solid var(--border-color);
+  background: var(--warm-cream, #fff8ef);
+  border: 1px solid #f3e4d3;
 }
 .avatar {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: var(--grad-brand);
+  background: var(--grad-brand-btn);
   color: #fff;
   font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 3px 10px rgba(255, 138, 0, 0.3);
+  box-shadow: 0 3px 10px rgba(249, 115, 22, 0.28);
 }
 .user-meta {
   flex: 1;
@@ -304,7 +304,7 @@ function handleLogout() {
   height: 18px;
   border-radius: 2px;
   background: var(--grad-brand);
-  box-shadow: 0 0 8px rgba(255, 138, 0, 0.35);
+  box-shadow: 0 0 8px rgba(249, 115, 22, 0.35);
 }
 .content {
   padding: 0;

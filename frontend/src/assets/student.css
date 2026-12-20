@@ -7,13 +7,17 @@
    ============================================================ */
 
 .student-app {
-  /* —— 品牌色板 —— */
-  --s-primary: #ffb52e;
+  /* —— 品牌色板（与学生端 UI 2.0 兼容，向统一暖色色板对齐） —— */
+  --s-primary: #ffb547; /* 蜂蜜金：标签 / 强调 */
   --s-primary-deep: #f0a01a;
-  --s-orange: #ff8a24;
+  --s-orange: #f97316; /* 品牌暖橙：主操作 / 加购 */
+  --s-gold: #ffb547; /* 蜂蜜金 */
+  --s-price: #e85d3f; /* 番茄红：菜品价格 */
+  --s-cream: #fff8ef; /* 奶油白 */
+  --s-caramel: #8a5636; /* 焦糖棕 */
   --s-brown: #713b20;
-  --s-bg-page: #f8f8f5;
-  --s-bg-cream: #fff8e8;
+  --s-bg-page: #faf7f3;
+  --s-bg-cream: var(--s-cream);
   --s-bg-card: #ffffff;
   --s-text-primary: #333333;
   --s-text-secondary: #888888;
@@ -26,13 +30,13 @@
   --s-radius-lg: 16px;
 
   /* —— 兼容学生端旧页面引用的既有令牌（仅本容器内覆盖） —— */
-  --brand-primary: #ffb52e;
-  --brand-primary-strong: #e59a16;
-  --brand-yellow: #ffb52e;
-  --brand-price: #ff8a24;
-  --brand-blue: #ff8a24;
-  --grad-brand: linear-gradient(135deg, #ffd36a 0%, #ffb52e 60%, #ff9a24 100%);
-  --grad-brand-btn: linear-gradient(135deg, #ffb52e 0%, #ff8a24 100%);
+  --brand-primary: var(--s-orange);
+  --brand-primary-strong: #ea580c;
+  --brand-yellow: var(--s-gold);
+  --brand-price: var(--s-price);
+  --brand-blue: var(--s-orange);
+  --grad-brand: linear-gradient(135deg, #ffcf7a 0%, #ffb547 55%, #f97316 100%);
+  --grad-brand-btn: linear-gradient(135deg, #fb923c 0%, #f97316 100%);
   --grad-blue-violet: var(--grad-brand-btn);
   --grad-cyan-blue: var(--grad-brand);
   --content-bg: var(--s-bg-page);
@@ -43,16 +47,16 @@
   --text-secondary: var(--s-text-secondary);
   --shadow-card: var(--s-shadow-card);
   --shadow-card-hover: var(--s-shadow-hover);
-  --glow-primary: 0 6px 18px rgba(255, 138, 36, 0.32);
+  --glow-primary: 0 6px 18px rgba(249, 115, 22, 0.32);
 
-  /* —— Element Plus 主色在学生端容器内局部覆盖 —— */
-  --el-color-primary: #ffb52e;
-  --el-color-primary-light-3: #ffcb6b;
-  --el-color-primary-light-5: #ffda96;
-  --el-color-primary-light-7: #ffe9c2;
-  --el-color-primary-light-8: #fff1d8;
-  --el-color-primary-light-9: #fff8ec;
-  --el-color-primary-dark-2: #e59a16;
+  /* —— Element Plus 主色在学生端容器内局部覆盖（品牌暖橙） —— */
+  --el-color-primary: #f97316;
+  --el-color-primary-light-3: #fb923c;
+  --el-color-primary-light-5: #fdba74;
+  --el-color-primary-light-7: #fed7aa;
+  --el-color-primary-light-8: #ffedd5;
+  --el-color-primary-light-9: #fff7ed;
+  --el-color-primary-dark-2: #ea580c;
   --el-text-color-primary: #333333;
   --el-text-color-regular: #555555;
   --el-text-color-secondary: #888888;
@@ -103,18 +107,18 @@
   font-size: 13px;
 }
 
-/* —— 主按钮：品牌黄橙渐变 + 深棕文字（保证黄底对比度） —— */
+/* —— 主按钮：品牌暖橙渐变 + 深棕文字（保证橙底对比度） —— */
 .student-app .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled) {
   background: var(--grad-brand-btn);
   border-color: transparent;
   color: #5a2d12;
   font-weight: 600;
-  box-shadow: 0 4px 12px rgba(255, 138, 36, 0.22);
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.24);
 }
 .student-app .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled):hover {
   background: var(--grad-brand-btn);
   filter: brightness(1.05);
-  box-shadow: 0 6px 18px rgba(255, 138, 36, 0.32);
+  box-shadow: 0 6px 18px rgba(249, 115, 22, 0.34);
 }
 
 /* —— 输入框聚焦：品牌色光圈 —— */
@@ -141,7 +145,7 @@
 
 /* —— 表格：暖色表头与悬浮行 —— */
 .student-app .el-table {
-  --el-table-header-bg-color: #fdf7ec;
+  --el-table-header-bg-color: var(--s-cream);
   --el-table-row-hover-bg-color: #fffaf2;
   --el-table-border-color: #f4efe6;
 }

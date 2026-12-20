@@ -55,8 +55,9 @@ defineProps({
   align-items: center;
   padding: 4px 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.85);
-  color: var(--s-brown);
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(255, 181, 71, 0.5);
+  color: var(--s-caramel);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.5px;
@@ -131,7 +132,8 @@ defineProps({
   padding: 5px 11px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.95);
-  color: var(--s-brown);
+  border: 1px solid rgba(255, 181, 71, 0.45);
+  color: var(--s-caramel);
   font-size: 12px;
   font-weight: 600;
   box-shadow: 0 6px 16px rgba(160, 90, 20, 0.16);

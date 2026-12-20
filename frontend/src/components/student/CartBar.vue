@@ -42,10 +42,10 @@ defineEmits(['checkout'])
   justify-content: space-between;
   gap: 16px;
   padding: 12px 18px;
-  background: rgba(255, 255, 255, 0.96);
+  background: linear-gradient(135deg, rgba(255, 253, 249, 0.97) 0%, rgba(255, 248, 239, 0.97) 100%);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--s-border);
+  border: 1px solid #f7e3b8;
   border-radius: var(--s-radius-lg);
   box-shadow: 0 10px 28px rgba(113, 59, 32, 0.14);
 }
@@ -60,13 +60,13 @@ defineEmits(['checkout'])
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #ffb52e, #ff8a24);
+  background: linear-gradient(135deg, var(--warm-gold, #ffb547), var(--warm-orange, #f97316));
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 6px 14px rgba(255, 138, 36, 0.3);
+  box-shadow: 0 6px 14px rgba(249, 115, 22, 0.3);
 }
 .cb-badge {
   position: absolute;
@@ -76,7 +76,7 @@ defineEmits(['checkout'])
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: #e0523a;
+  background: var(--s-price);
   color: #fff;
   font-size: 11px;
   font-weight: 700;
@@ -96,7 +96,7 @@ defineEmits(['checkout'])
   color: var(--s-text-secondary);
 }
 .cb-price {
-  color: var(--s-orange);
+  color: var(--s-price);
   font-size: 22px;
   font-weight: 800;
   line-height: 1.1;

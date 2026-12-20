@@ -560,15 +560,15 @@ onMounted(loadOrders)
 }
 .status-tabs :deep(.el-tabs__item:hover) {
   color: var(--s-orange);
-  border-color: #ffd58a;
+  border-color: #ffcf8a;
   background: var(--s-bg-cream);
 }
 .status-tabs :deep(.el-tabs__item.is-active) {
-  background: linear-gradient(135deg, #ffb52e, #ff8a24);
+  background: linear-gradient(135deg, var(--warm-gold, #ffb547), var(--warm-orange, #f97316));
   border-color: transparent;
   color: #5a2d12;
   font-weight: 700;
-  box-shadow: 0 6px 16px rgba(255, 138, 36, 0.28);
+  box-shadow: 0 6px 16px rgba(249, 115, 22, 0.28);
 }
 
 /* —— 订单卡片 —— */
@@ -638,7 +638,7 @@ onMounted(loadOrders)
   width: 52px;
   height: 52px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #fff3d6, #ffe2b0);
+  background: linear-gradient(135deg, #fff6e3, #ffe9c7);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -658,8 +658,8 @@ onMounted(loadOrders)
 .o-more {
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--s-bg-cream);
-  color: #a4601e;
+  background: #fff4dd;
+  color: var(--s-caramel);
   font-size: 12px;
   font-weight: 600;
 }
@@ -699,7 +699,7 @@ onMounted(loadOrders)
   font-size: 13px;
 }
 .pay span {
-  color: var(--s-orange);
+  color: var(--s-price);
   font-size: 20px;
   font-weight: 800;
 }
@@ -727,7 +727,7 @@ onMounted(loadOrders)
   margin-top: 16px;
   padding: 14px 16px;
   background: var(--s-bg-cream);
-  border: 1px solid #f7e3b8;
+  border: 1px solid #f5ddb0;
   border-radius: 12px;
 }
 .line {
@@ -744,7 +744,7 @@ onMounted(loadOrders)
   color: var(--s-text-primary);
 }
 .line.total .pay {
-  color: var(--s-orange);
+  color: var(--s-price);
   font-size: 22px;
   font-weight: 800;
 }

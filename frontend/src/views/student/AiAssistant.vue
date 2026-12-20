@@ -5,8 +5,8 @@
       <div class="ai-hero-main">
         <img class="ai-logo" :src="logoImg" alt="福享送" />
         <div class="ai-hero-text">
-          <h2>福享送 AI 点餐助手</h2>
-          <p>告诉我预算、口味和想吃的类型，我帮你从在售菜品里挑</p>
+          <h2>福小厨</h2>
+          <p>福享送智能点餐助手，告诉我预算、口味和想吃的类型，我帮你从在售菜品里挑</p>
         </div>
       </div>
       <div class="ai-hero-tools">
@@ -56,7 +56,7 @@
         <!-- 消息列表：用户 / AI 气泡区分 -->
         <div v-for="(message, index) in messages" :key="index" class="msg" :class="message.role">
           <div class="avatar">
-            <img v-if="message.role !== 'user'" class="avatar-img" :src="logoImg" alt="AI" />
+            <img v-if="message.role !== 'user'" class="avatar-img" :src="logoImg" alt="福小厨" />
             <span v-else>我</span>
           </div>
           <div class="bubble" :class="{ typing: message.streaming }">
@@ -506,7 +506,7 @@ onMounted(loadShopOptions)
   border-color: var(--s-primary);
   background: #fff;
   color: var(--s-orange);
-  box-shadow: 0 4px 12px rgba(255, 138, 36, 0.16);
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.16);
 }
 
 /* —— 消息气泡 —— */
@@ -539,7 +539,7 @@ onMounted(loadShopOptions)
   object-fit: cover;
 }
 .msg.user .avatar {
-  background: linear-gradient(135deg, #ffd36a, #ff8a24);
+  background: linear-gradient(135deg, var(--warm-gold, #ffb547), var(--warm-orange, #f97316));
   border-color: transparent;
 }
 .bubble {
@@ -561,11 +561,11 @@ onMounted(loadShopOptions)
 }
 /* 用户气泡：品牌渐变 + 白字 */
 .msg.user .bubble {
-  background: linear-gradient(135deg, #ffb52e, #ff8a24);
+  background: linear-gradient(135deg, var(--warm-orange, #f97316), var(--warm-orange-deep, #ea580c));
   border-color: transparent;
   color: #fff;
   border-top-right-radius: 4px;
-  box-shadow: 0 6px 16px rgba(255, 138, 36, 0.26);
+  box-shadow: 0 6px 16px rgba(249, 115, 22, 0.26);
 }
 .msg.assistant .bubble.typing {
   color: var(--s-text-secondary);
@@ -594,14 +594,14 @@ onMounted(loadShopOptions)
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 .rec:hover {
-  border-color: #ffd58a;
-  box-shadow: 0 4px 14px rgba(255, 138, 36, 0.12);
+  border-color: #ffcf8a;
+  box-shadow: 0 4px 14px rgba(249, 115, 22, 0.12);
 }
 .rec-thumb {
   width: 56px;
   height: 56px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #fff3d6, #ffe2b0);
+  background: linear-gradient(135deg, #fff6e3, #ffe9c7);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -677,7 +677,7 @@ onMounted(loadShopOptions)
   flex-shrink: 0;
 }
 .rec-price {
-  color: var(--s-orange);
+  color: var(--s-price);
   font-weight: 800;
   font-size: 15px;
 }

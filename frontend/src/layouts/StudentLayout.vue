@@ -86,9 +86,9 @@
     </nav>
 
     <!-- AI 点餐悬浮入口（AI 页面自身不显示） -->
-    <router-link v-if="route.path !== '/student/ai'" to="/student/ai" class="s-ai-float" title="AI 点餐助手">
+    <router-link v-if="route.path !== '/student/ai'" to="/student/ai" class="s-ai-float" title="福小厨">
       <el-icon><MagicStick /></el-icon>
-      <span>AI 推荐</span>
+      <span>福小厨</span>
     </router-link>
   </div>
 </template>
@@ -111,13 +111,13 @@ const navItems = [
   { key: 'home', title: '首页', icon: 'House', to: '/student/home' },
   { key: 'shops', title: '美食店铺', icon: 'Food', to: { path: '/student/home', hash: '#shops' } },
   { key: 'orders', title: '我的订单', icon: 'Tickets', to: '/student/orders' },
-  { key: 'ai', title: 'AI 点餐', icon: 'MagicStick', to: '/student/ai' }
+  { key: 'ai', title: '福小厨', icon: 'MagicStick', to: '/student/ai' }
 ]
 
 const tabItems = [
   { key: 'home', title: '首页', icon: 'House', to: '/student/home' },
   { key: 'orders', title: '订单', icon: 'Tickets', to: '/student/orders' },
-  { key: 'ai', title: 'AI 点餐', icon: 'MagicStick', to: '/student/ai' },
+  { key: 'ai', title: '福小厨', icon: 'MagicStick', to: '/student/ai' },
   { key: 'cart', title: '购物车', icon: 'ShoppingCart', to: '/student/cart' }
 ]
 
@@ -314,7 +314,7 @@ onBeforeUnmount(() => {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #ffd36a, #ff8a24);
+  background: linear-gradient(135deg, var(--warm-gold, #ffb547), var(--warm-orange, #f97316));
   color: #fff;
   font-size: 14px;
   font-weight: 700;
@@ -397,16 +397,16 @@ onBeforeUnmount(() => {
   gap: 6px;
   padding: 10px 18px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #ffb52e, #ff8a24);
+  background: linear-gradient(135deg, var(--warm-gold, #ffb547), var(--warm-orange, #f97316));
   color: #5a2d12;
   font-size: 13px;
   font-weight: 700;
-  box-shadow: 0 8px 22px rgba(255, 138, 36, 0.35);
+  box-shadow: 0 8px 22px rgba(249, 115, 22, 0.35);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 .s-ai-float:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 28px rgba(255, 138, 36, 0.42);
+  box-shadow: 0 12px 28px rgba(249, 115, 22, 0.42);
 }
 
 @media (max-width: 960px) {

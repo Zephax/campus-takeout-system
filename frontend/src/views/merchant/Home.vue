@@ -56,7 +56,7 @@
       <el-col :xs="24" :lg="16">
         <el-card shadow="never" class="tech-card">
           <template #header>近 7 日销售趋势</template>
-          <EChart :option="salesOption" :loading="salesLoading" height="300px" />
+          <EChart :option="salesOption" :loading="salesLoading" height="300px" empty-text="近 7 天暂无已支付订单" />
         </el-card>
       </el-col>
       <el-col :xs="24" :lg="8">
@@ -107,11 +107,30 @@ const hint = computed(() => {
 })
 
 /* —— 销售趋势：销售额面积线 + 订单量次轴虚线 —— */
+const hasSalesData = computed(() => (salesTrend.value || []).some(
+  (p) => Number(p.salesAmount || 0) > 0 || Number(p.orderCount || 0) > 0
+))
+
 const salesOption = computed(() => {
   const points = salesTrend.value || []
+  const salesAmounts = hasSalesData.value ? points.map((p) => Number(p.salesAmount || 0)) : []
+  const orderCounts = hasSalesData.value ? points.map((p) => Number(p.orderCount || 0)) : []
   return {
     grid: { top: 44, left: 10, right: 10, bottom: 6, containLabel: true },
-    tooltip: { trigger: 'axis' },
+    tooltip: {
+      trigger: 'axis',
+      formatter: (params) => {
+        const items = Array.isArray(params) ? params : [params]
+        if (!items.length) return ''
+        const rows = items.map((item) => {
+          const value = item.seriesName === '销售额'
+            ? `¥${formatMoney(item.value)}`
+            : `${Number(item.value || 0)} 单`
+          return `${item.marker}${item.seriesName}：<strong>${value}</strong>`
+        })
+        return `<div style="margin-bottom:4px">${items[0].axisValue}</div>${rows.join('<br/>')}`
+      }
+    },
     legend: { data: ['销售额', '订单量'], textStyle: { color: '#5b6472' } },
     xAxis: {
       type: 'category',
@@ -124,16 +143,22 @@ const salesOption = computed(() => {
       {
         type: 'value',
         name: '销售额(¥)',
-        nameTextStyle: { color: '#8a94a6' },
+        nameTextStyle: { color: '#ff7a00' },
         splitLine: { lineStyle: { color: '#f4f2ee' } },
-        axisLabel: { color: '#8a94a6' }
+        axisLine: { show: true, lineStyle: { color: '#ff7a00' } },
+        axisLabel: { color: '#ff7a00' }
       },
       {
         type: 'value',
         name: '订单量',
-        nameTextStyle: { color: '#8a94a6' },
+        minInterval: 1,
+        nameTextStyle: { color: '#ffc300' },
         splitLine: { show: false },
-        axisLabel: { color: '#8a94a6' }
+        axisLine: { show: true, lineStyle: { color: '#ffc300' } },
+        axisLabel: {
+          color: '#ffc300',
+          formatter: (value) => (Number.isInteger(value) ? value : '')
+        }
       }
     ],
     series: [
@@ -143,7 +168,7 @@ const salesOption = computed(() => {
         smooth: true,
         symbol: 'circle',
         symbolSize: 7,
-        data: points.map((p) => Number(p.salesAmount || 0)),
+        data: salesAmounts,
         lineStyle: { width: 3, color: '#ff7a00' },
         itemStyle: { color: '#ffb020', borderColor: '#fff', borderWidth: 2 },
         areaStyle: {
@@ -166,7 +191,7 @@ const salesOption = computed(() => {
         smooth: true,
         yAxisIndex: 1,
         symbol: 'none',
-        data: points.map((p) => Number(p.orderCount || 0)),
+        data: orderCounts,
         lineStyle: { width: 2, color: '#ffc300', type: 'dashed' },
         itemStyle: { color: '#ffc300' }
       }

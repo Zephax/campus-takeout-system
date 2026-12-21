@@ -31,6 +31,20 @@
               <span v-if="shop.businessStatus === 'OPEN'" class="sh-dot"></span>
               {{ shop.businessStatus === 'OPEN' ? '营业中' : '已打烊' }}
             </span>
+            <button
+              type="button"
+              class="sh-fav"
+              :class="{ active: shopFavorited, busy: favBusy }"
+              :aria-label="shopFavorited ? '取消收藏' : '收藏店铺'"
+              @click="toggleShopFav"
+            >
+              <el-icon><component :is="shopFavorited ? 'StarFilled' : 'Star'" /></el-icon>
+              <span>{{ shopFavorited ? '已收藏' : '收藏' }}</span>
+            </button>
+            <button type="button" class="sh-fav sh-report" :aria-label="'举报店铺'" @click="openReport">
+              <el-icon><Warning /></el-icon>
+              <span>举报</span>
+            </button>
           </div>
           <p class="sh-desc">{{ shop.description || '暂无简介' }}</p>
           <div class="sh-stats">
@@ -148,6 +162,66 @@
         </div>
       </div>
 
+      <!-- 顾客评价 -->
+      <section class="reviews-wrap s-card">
+        <div class="reviews-head">
+          <h3>顾客评价</h3>
+          <span v-if="reviewTotal" class="reviews-count">共 {{ reviewTotal }} 条</span>
+        </div>
+
+        <div v-if="reviewsLoading" class="reviews-loading">评价加载中…</div>
+
+        <EmptyState
+          v-else-if="!reviews.length"
+          emoji="💬"
+          title="还没有评价"
+          description="下单并评价后，这里会展示大家的评价"
+        />
+
+        <div v-else class="review-list">
+          <div v-for="review in reviews" :key="review.orderId" class="review-item">
+            <div class="review-top">
+              <span class="review-user">{{ review.userNickname || '匿名用户' }}</span>
+              <span class="review-stars" aria-hidden="true">
+                <span v-for="n in 5" :key="n" class="review-star" :class="{ on: n <= reviewAvg(review) }">★</span>
+              </span>
+              <span class="review-time">{{ formatDateTime(review.createTime) }}</span>
+            </div>
+            <div class="review-items">
+              <span v-for="item in review.items" :key="item.productId" class="review-item-tag">
+                {{ item.productName }} <span class="mono">{{ item.rating }}分</span>
+              </span>
+            </div>
+            <p v-if="review.content" class="review-content">{{ review.content }}</p>
+            <div v-if="review.images && review.images.length" class="review-images">
+              <el-image
+                v-for="(img, idx) in review.images"
+                :key="idx"
+                :src="img"
+                fit="cover"
+                class="review-img"
+                :preview-src-list="review.images"
+                :initial-index="idx"
+                preview-teleported
+              >
+                <template #error><span class="review-img-error">加载失败</span></template>
+              </el-image>
+            </div>
+            <div v-if="review.reply" class="review-reply">
+              <span class="reply-label">商家回复</span>
+              <span class="reply-text">{{ review.reply }}</span>
+              <span class="reply-time">{{ formatDateTime(review.replyTime) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="reviews.length < reviewTotal" class="reviews-more">
+          <el-button size="small" text type="primary" :loading="reviewsLoadingMore" @click="loadMoreReviews">
+            加载更多
+          </el-button>
+        </div>
+      </section>
+
       <CartBar
         v-if="cart && cart.totalQuantity"
         :quantity="cart.totalQuantity"
@@ -195,6 +269,55 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="reportVisible" title="举报店铺" width="480px">
+      <div class="report-shop">{{ shop?.shopName || '' }}</div>
+      <div class="report-tip">举报类型（必选）</div>
+      <el-radio-group v-model="reportForm.type" class="report-types">
+        <el-radio-button v-for="(text, key) in REPORT_TYPE_TEXT" :key="key" :value="key">
+          {{ text }}
+        </el-radio-button>
+      </el-radio-group>
+      <div class="report-tip">举报原因（必填）</div>
+      <el-input
+        v-model="reportForm.reason"
+        type="textarea"
+        :rows="4"
+        maxlength="500"
+        show-word-limit
+        placeholder="请描述你遇到的问题，便于管理员核实处理"
+      />
+      <div class="report-tip">上传凭证（选填，最多 6 张）</div>
+      <div class="img-grid">
+        <div v-for="(img, idx) in reportForm.images" :key="idx" class="img-cell">
+          <el-image :src="img" fit="cover" class="img-preview">
+            <template #error><span class="img-error">加载失败</span></template>
+          </el-image>
+          <el-button class="img-remove" link type="danger" size="small" @click="removeReportImage(idx)">
+            <el-icon><Delete /></el-icon>
+          </el-button>
+        </div>
+        <el-upload
+          v-if="reportForm.images.length < 6"
+          class="img-uploader"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          :auto-upload="false"
+          :show-file-list="false"
+          :disabled="imageUploading"
+          :on-change="handleReportImage"
+        >
+          <div class="img-uploader-inner">
+            <el-icon v-if="imageUploading" class="is-loading"><Loading /></el-icon>
+            <el-icon v-else><Plus /></el-icon>
+            <div class="uploader-text">{{ imageUploading ? '处理中…' : '添加图片' }}</div>
+          </div>
+        </el-upload>
+      </div>
+      <template #footer>
+        <el-button :disabled="reportSubmitting" @click="reportVisible = false">取消</el-button>
+        <el-button type="primary" :loading="reportSubmitting" @click="submitReport">提交举报</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -202,14 +325,17 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowLeft, Location, Plus } from '@element-plus/icons-vue'
+import { ArrowLeft, Delete, Loading, Location, Plus, Warning } from '@element-plus/icons-vue'
 import EmptyState from '@/components/student/EmptyState.vue'
 import CartBar from '@/components/student/CartBar.vue'
-import { getShopDetail, getShopProducts } from '@/api/shop'
+import { getShopDetail, getShopProducts, getShopReviews } from '@/api/shop'
 import { addCartItem, getCart } from '@/api/cart'
+import { getFavoriteIds, toggleFavorite } from '@/api/favorite'
+import { submitShopReport, REPORT_TYPE_TEXT } from '@/api/report'
 import { apiStatus } from '@/api/mock'
 import { isDemoMode } from '@/utils/demo'
-import { formatMoney } from '@/utils/format'
+import { formatMoney, formatDateTime } from '@/utils/format'
+import { compressImage, validateImageFile } from '@/utils/image'
 import { categoryNameOf, categoryIconOf } from '@/utils/category'
 
 const SPICY_LEVELS = [
@@ -236,6 +362,22 @@ const addingId = ref(0)
 const cart = ref(null)
 const detailVisible = ref(false)
 const currentProduct = ref(null)
+const shopFavorited = ref(false)
+const favBusy = ref(false)
+
+/* —— 店铺举报 —— */
+const reportVisible = ref(false)
+const reportSubmitting = ref(false)
+const imageUploading = ref(false)
+const reportForm = reactive({ type: 'FOOD_SAFETY', reason: '', images: [] })
+
+/* —— 店铺评价 —— */
+const reviews = ref([])
+const reviewsLoading = ref(false)
+const reviewsLoadingMore = ref(false)
+const reviewTotal = ref(0)
+const reviewPage = ref(1)
+const reviewPageSize = 5
 
 const shopId = computed(() => route.params.id)
 
@@ -312,6 +454,7 @@ async function loadData() {
     loading.value = false
   }
   loadCart()
+  loadReviews()
 }
 
 async function loadCart() {
@@ -321,6 +464,70 @@ async function loadCart() {
       (carts || []).find((item) => Number(item.shopId) === Number(shopId.value)) || null
   } catch (error) {
     cart.value = null
+  }
+}
+
+function reviewAvg(review) {
+  const items = Array.isArray(review.items) ? review.items : []
+  if (!items.length) return 0
+  const total = items.reduce((sum, item) => sum + Number(item.rating || 0), 0)
+  return Math.round(total / items.length)
+}
+
+async function loadReviews() {
+  reviewsLoading.value = true
+  try {
+    const data = await getShopReviews(shopId.value, { page: 1, size: reviewPageSize })
+    const records = Array.isArray(data?.records) ? data.records : []
+    reviews.value = records
+    reviewTotal.value = Number(data?.total || records.length)
+    reviewPage.value = 1
+  } catch (error) {
+    reviews.value = []
+    reviewTotal.value = 0
+  } finally {
+    reviewsLoading.value = false
+  }
+}
+
+async function loadMoreReviews() {
+  if (reviewsLoadingMore.value) return
+  reviewsLoadingMore.value = true
+  try {
+    const nextPage = reviewPage.value + 1
+    const data = await getShopReviews(shopId.value, { page: nextPage, size: reviewPageSize })
+    const records = Array.isArray(data?.records) ? data.records : []
+    reviews.value = reviews.value.concat(records)
+    reviewPage.value = nextPage
+    reviewTotal.value = Number(data?.total ?? reviewTotal.value)
+  } catch (error) {
+    // 加载失败保持当前列表，错误提示由 request.js / mock 层给出
+  } finally {
+    reviewsLoadingMore.value = false
+  }
+}
+
+async function loadFavoriteState() {
+  try {
+    const data = await getFavoriteIds()
+    const ids = Array.isArray(data?.shopIds) ? data.shopIds.map(Number) : []
+    shopFavorited.value = ids.includes(Number(shopId.value))
+  } catch (error) {
+    shopFavorited.value = false
+  }
+}
+
+async function toggleShopFav() {
+  if (favBusy.value || !shop.value) return
+  favBusy.value = true
+  try {
+    const res = await toggleFavorite({ targetType: 'SHOP', targetId: Number(shopId.value) })
+    shopFavorited.value = Boolean(res?.favorited)
+    ElMessage.success(res?.favorited ? '已收藏店铺' : '已取消收藏')
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  } finally {
+    favBusy.value = false
   }
 }
 
@@ -349,6 +556,62 @@ function openDetail(product) {
   detailVisible.value = true
 }
 
+/* —— 店铺举报 —— */
+function openReport() {
+  if (!shop.value) return
+  reportForm.type = 'FOOD_SAFETY'
+  reportForm.reason = ''
+  reportForm.images = []
+  reportVisible.value = true
+}
+
+async function handleReportImage(uploadFile) {
+  const file = uploadFile?.raw
+  const message = validateImageFile(file)
+  if (message) {
+    ElMessage.error(message)
+    return
+  }
+  imageUploading.value = true
+  try {
+    const dataUrl = await compressImage(file, 800, 0.8)
+    reportForm.images.push(dataUrl)
+  } catch (error) {
+    ElMessage.error(error?.message || '图片处理失败，请换一张图片')
+  } finally {
+    imageUploading.value = false
+  }
+}
+
+function removeReportImage(index) {
+  reportForm.images.splice(index, 1)
+}
+
+async function submitReport() {
+  if (!reportForm.type) {
+    ElMessage.warning('请选择举报类型')
+    return
+  }
+  if (!reportForm.reason.trim()) {
+    ElMessage.warning('请填写举报原因')
+    return
+  }
+  reportSubmitting.value = true
+  try {
+    await submitShopReport(shopId.value, {
+      type: reportForm.type,
+      reason: reportForm.reason,
+      images: reportForm.images
+    })
+    reportVisible.value = false
+    ElMessage.success('举报已提交，管理员会尽快核实处理')
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  } finally {
+    reportSubmitting.value = false
+  }
+}
+
 function goCart() {
   router.push({ path: '/student/cart', query: { shopId: String(shopId.value) } })
 }
@@ -360,9 +623,13 @@ function goBack() {
 watch(shopId, () => {
   activeCategory.value = 'all'
   loadData()
+  loadFavoriteState()
 })
 
-onMounted(loadData)
+onMounted(() => {
+  loadData()
+  loadFavoriteState()
+})
 </script>
 
 <style scoped>
@@ -427,6 +694,38 @@ onMounted(loadData)
   margin: 0;
   font-size: 22px;
   color: var(--s-text-primary);
+}
+.sh-fav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border: 1px solid var(--s-border);
+  border-radius: 999px;
+  background: var(--s-bg-card);
+  color: var(--s-text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.sh-fav:hover {
+  color: var(--s-orange);
+  border-color: #ffcf8a;
+  background: var(--s-bg-cream);
+}
+.sh-fav.active {
+  color: #f5a623;
+  border-color: #ffe0a3;
+  background: #fff7e8;
+}
+.sh-fav.busy {
+  pointer-events: none;
+  opacity: 0.6;
+}
+.sh-report:hover {
+  color: #dc2626;
+  border-color: #f6c6c6;
+  background: #fdecec;
 }
 .sh-status {
   display: inline-flex;
@@ -728,6 +1027,216 @@ onMounted(loadData)
   color: var(--s-text-secondary);
   font-size: 12px;
   margin: 6px 0 0;
+}
+
+/* —— 顾客评价 —— */
+.reviews-wrap {
+  margin-top: 16px;
+  padding: 18px 20px;
+}
+.reviews-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.reviews-head h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.reviews-count {
+  color: var(--s-text-secondary);
+  font-size: 12px;
+}
+.reviews-loading {
+  color: var(--s-text-muted);
+  font-size: 13px;
+  padding: 8px 0;
+}
+.review-list {
+  display: flex;
+  flex-direction: column;
+}
+.review-item {
+  padding: 14px 0;
+  border-bottom: 1px solid #f4efe6;
+}
+.review-item:last-child {
+  border-bottom: none;
+}
+.review-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.review-user {
+  font-weight: 700;
+  color: var(--s-text-primary);
+  font-size: 14px;
+}
+.review-stars {
+  display: inline-flex;
+  gap: 1px;
+}
+.review-star {
+  color: #e5e0d3;
+  font-size: 13px;
+  line-height: 1;
+}
+.review-star.on {
+  color: #ffb020;
+}
+.review-time {
+  margin-left: auto;
+  color: var(--s-text-muted);
+  font-size: 12px;
+}
+.review-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 4px;
+}
+.review-item-tag {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--s-bg-cream);
+  color: var(--s-caramel);
+  font-size: 12px;
+}
+.review-content {
+  margin: 8px 0 0;
+  color: var(--s-text-regular, #555);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.review-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.review-img {
+  width: 76px;
+  height: 76px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.review-img-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 11px;
+  color: var(--s-text-muted);
+}
+.review-reply {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f7f5ef;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 13px;
+}
+.reply-label {
+  font-weight: 700;
+  color: var(--s-caramel);
+  flex-shrink: 0;
+}
+.reply-text {
+  color: var(--s-text-regular, #555);
+}
+.reply-time {
+  margin-left: auto;
+  color: var(--s-text-muted);
+  font-size: 12px;
+}
+.reviews-more {
+  text-align: center;
+  margin-top: 6px;
+}
+
+/* —— 举报弹窗 —— */
+.report-shop {
+  margin-bottom: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--s-text-primary);
+}
+.report-tip {
+  margin: 14px 0 8px;
+  font-size: 13px;
+  color: var(--s-text-secondary);
+}
+.report-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.report-types :deep(.el-radio-button__inner) {
+  border-radius: 8px;
+}
+.img-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.img-cell {
+  position: relative;
+  width: 76px;
+  height: 76px;
+}
+.img-preview {
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+}
+.img-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 11px;
+  color: var(--s-text-secondary);
+}
+.img-remove {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+.img-uploader {
+  width: 76px;
+  height: 76px;
+}
+.img-uploader :deep(.el-upload) {
+  width: 100%;
+  height: 100%;
+  border: 1px dashed var(--s-border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+.img-uploader :deep(.el-upload:hover) {
+  border-color: var(--s-orange);
+}
+.img-uploader-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 4px;
+  color: var(--s-text-secondary);
+  font-size: 12px;
 }
 
 /* —— 响应式 —— */

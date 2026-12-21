@@ -10,6 +10,7 @@ import com.campus.takeout.category.entity.Category;
 import com.campus.takeout.category.mapper.CategoryMapper;
 import com.campus.takeout.common.BusinessException;
 import com.campus.takeout.common.ResultCode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.campus.takeout.order.dto.CreateOrderRequest;
 import com.campus.takeout.order.dto.OrderDetail;
 import com.campus.takeout.order.dto.ReviewRequest;
@@ -20,6 +21,8 @@ import com.campus.takeout.order.enums.OrderStatus;
 import com.campus.takeout.order.mapper.OrderItemMapper;
 import com.campus.takeout.order.mapper.OrdersMapper;
 import com.campus.takeout.order.mapper.ReviewMapper;
+import com.campus.takeout.notification.entity.Notification;
+import com.campus.takeout.notification.service.NotificationService;
 import com.campus.takeout.payment.service.PaymentService;
 import com.campus.takeout.product.entity.Product;
 import com.campus.takeout.product.mapper.ProductMapper;
@@ -70,12 +73,16 @@ public class OrderService {
     private final PaymentService paymentService;
     private final ReviewMapper reviewMapper;
     private final ShopAccessService shopAccessService;
+    private final NotificationService notificationService;
+    private final ObjectMapper objectMapper;
 
     public OrderService(OrdersMapper ordersMapper, OrderItemMapper orderItemMapper,
                         CartMapper cartMapper, CartItemMapper cartItemMapper,
                         ProductMapper productMapper, CategoryMapper categoryMapper,
                         ShopMapper shopMapper, PaymentService paymentService,
-                        ReviewMapper reviewMapper, ShopAccessService shopAccessService) {
+                        ReviewMapper reviewMapper, ShopAccessService shopAccessService,
+                        NotificationService notificationService,
+                        ObjectMapper objectMapper) {
         this.ordersMapper = ordersMapper;
         this.orderItemMapper = orderItemMapper;
         this.cartMapper = cartMapper;
@@ -86,6 +93,8 @@ public class OrderService {
         this.paymentService = paymentService;
         this.reviewMapper = reviewMapper;
         this.shopAccessService = shopAccessService;
+        this.notificationService = notificationService;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -284,6 +293,10 @@ public class OrderService {
         }
 
         paymentService.mockPay(order);
+        notificationService.notifyMerchantOfShop(order.getShopId(),
+                Notification.TYPE_NEW_ORDER, "新订单待接单",
+                "订单 " + order.getOrderNo() + " 已支付，请及时接单",
+                Notification.REF_ORDER, order.getId());
         return detailOf(ordersMapper.selectById(orderId));
     }
 
@@ -342,6 +355,7 @@ public class OrderService {
         }
 
         String content = StringUtils.hasText(request.getContent()) ? request.getContent().trim() : null;
+        String imagesJson = serializeImages(request.getImages());
         for (Map.Entry<Long, Integer> entry : ratings.entrySet()) {
             Review review = new Review();
             review.setOrderId(orderId);
@@ -350,9 +364,43 @@ public class OrderService {
             review.setShopId(order.getShopId());
             review.setRating(entry.getValue());
             review.setContent(content);
+            review.setImages(imagesJson);
             reviewMapper.insert(review);
         }
+        notificationService.notifyMerchantOfShop(order.getShopId(),
+                Notification.TYPE_NEW_REVIEW, "收到新评价",
+                "订单 " + order.getOrderNo() + " 收到学生评价，请及时查看回复",
+                Notification.REF_REVIEW, orderId);
         return detailOf(ordersMapper.selectById(orderId));
+    }
+
+    /** 校验并序列化评价图片：最多 6 张，仅接受 dataURL，返回 JSON 数组字符串（无图返回 null）。 */
+    private String serializeImages(List<String> images) {
+        if (images == null || images.isEmpty()) {
+            return null;
+        }
+        List<String> cleaned = new ArrayList<>(images.size());
+        for (String image : images) {
+            if (!StringUtils.hasText(image)) {
+                continue;
+            }
+            String value = image.trim();
+            if (!value.startsWith("data:image/")) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "评价图片格式不正确");
+            }
+            if (value.length() > 2_000_000) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "评价图片过大，请压缩后再上传");
+            }
+            cleaned.add(value);
+        }
+        if (cleaned.isEmpty()) {
+            return null;
+        }
+        try {
+            return objectMapper.writeValueAsString(cleaned);
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "评价图片处理失败");
+        }
     }
 
     private Orders requireOwnedOrder(Long userId, Long orderId) {

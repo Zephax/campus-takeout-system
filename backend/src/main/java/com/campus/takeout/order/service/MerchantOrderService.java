@@ -13,6 +13,8 @@ import com.campus.takeout.order.entity.Orders;
 import com.campus.takeout.order.enums.OrderStatus;
 import com.campus.takeout.order.mapper.OrderItemMapper;
 import com.campus.takeout.order.mapper.OrdersMapper;
+import com.campus.takeout.notification.entity.Notification;
+import com.campus.takeout.notification.service.NotificationService;
 import com.campus.takeout.product.mapper.ProductMapper;
 import com.campus.takeout.shop.entity.Shop;
 import com.campus.takeout.shop.mapper.ShopMapper;
@@ -50,6 +52,7 @@ public class MerchantOrderService {
     private final UserMapper userMapper;
     private final ProductMapper productMapper;
     private final ShopAccessService shopAccessService;
+    private final NotificationService notificationService;
 
     public MerchantOrderService(OrdersMapper ordersMapper,
                                 OrderItemMapper orderItemMapper,
@@ -57,7 +60,8 @@ public class MerchantOrderService {
                                 MerchantMapper merchantMapper,
                                 UserMapper userMapper,
                                 ProductMapper productMapper,
-                                ShopAccessService shopAccessService) {
+                                ShopAccessService shopAccessService,
+                                NotificationService notificationService) {
         this.ordersMapper = ordersMapper;
         this.orderItemMapper = orderItemMapper;
         this.shopMapper = shopMapper;
@@ -65,6 +69,7 @@ public class MerchantOrderService {
         this.userMapper = userMapper;
         this.productMapper = productMapper;
         this.shopAccessService = shopAccessService;
+        this.notificationService = notificationService;
     }
 
     /**
@@ -143,6 +148,8 @@ public class MerchantOrderService {
         if (rows != 1) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "订单状态已变更，请刷新后重试");
         }
+        notifyStudent(order, Notification.TYPE_ORDER_ACCEPTED, "订单已接单",
+                "订单 " + order.getOrderNo() + " 已被商家接单，正在为你准备");
         return detailOf(ordersMapper.selectById(orderId));
     }
 
@@ -175,6 +182,9 @@ public class MerchantOrderService {
         for (OrderItem item : items) {
             productMapper.restoreStock(item.getProductId(), item.getQuantity());
         }
+        notifyStudent(order, Notification.TYPE_ORDER_REJECTED, "订单被拒单",
+                "订单 " + order.getOrderNo() + " 已被商家拒单"
+                        + (finalReason != null ? "，原因：" + finalReason : ""));
         return detailOf(ordersMapper.selectById(orderId));
     }
 
@@ -198,6 +208,8 @@ public class MerchantOrderService {
         if (rows != 1) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "订单状态已变更，请刷新后重试");
         }
+        notifyStudent(order, Notification.TYPE_ORDER_PREPARING, "订单制作中",
+                "订单 " + order.getOrderNo() + " 已开始制作，请耐心等待");
         return detailOf(ordersMapper.selectById(orderId));
     }
 
@@ -216,6 +228,8 @@ public class MerchantOrderService {
         if (rows != 1) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "订单状态已变更，请刷新后重试");
         }
+        notifyStudent(order, Notification.TYPE_ORDER_COMPLETED, "订单已完成",
+                "订单 " + order.getOrderNo() + " 已完成，请确认收货或取餐");
         return detailOf(ordersMapper.selectById(orderId));
     }
 
@@ -247,6 +261,12 @@ public class MerchantOrderService {
         OrderDetail detail = OrderDetail.from(order, shop == null ? null : shop.getShopName(), items);
         fillReceiver(detail, userMapper.selectById(order.getUserId()));
         return detail;
+    }
+
+    /** 通知下单学生订单状态变更。 */
+    private void notifyStudent(Orders order, String type, String title, String content) {
+        notificationService.notify(order.getUserId(), type, title, content,
+                Notification.REF_ORDER, order.getId());
     }
 
     private void fillReceiver(OrderDetail detail, SysUser user) {

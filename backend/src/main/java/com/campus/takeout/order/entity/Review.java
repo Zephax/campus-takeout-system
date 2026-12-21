@@ -36,5 +36,14 @@ public class Review {
     /** 评价内容（整单文字，写入每条菜品记录） */
     private String content;
 
+    /** 评价图片（JSON 数组，每项为压缩后的 dataURL，整单共享写入每条菜品记录） */
+    private String images;
+
+    /** 商家回复内容（为空表示未回复） */
+    private String reply;
+
+    /** 商家回复时间 */
+    private LocalDateTime replyTime;
+
     private LocalDateTime createTime;
 }

@@ -25,6 +25,8 @@ public class AdminOperationLog {
     public static final String ACTION_SHOP_CONTROL = "SHOP_CONTROL";
     /** 动作：店铺资料修改审核 */
     public static final String ACTION_AUDIT_SHOP_CHANGE = "AUDIT_SHOP_CHANGE";
+    /** 动作：店铺举报审核 */
+    public static final String ACTION_AUDIT_REPORT = "AUDIT_REPORT";
 
     /** 对象类型：用户 */
     public static final String TARGET_USER = "USER";
@@ -34,6 +36,8 @@ public class AdminOperationLog {
     public static final String TARGET_SHOP = "SHOP";
     /** 对象类型：店铺资料修改申请 */
     public static final String TARGET_SHOP_CHANGE = "SHOP_CHANGE";
+    /** 对象类型：店铺举报 */
+    public static final String TARGET_REPORT = "REPORT";
 
     @TableId(type = IdType.AUTO)
     private Long id;

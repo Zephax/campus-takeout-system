@@ -6,17 +6,29 @@
     <FoodBanner title="校园美食，一键送达" subtitle="好吃的校园外卖，就从福享送开始。">
       <template #search>
         <div class="hero-search">
-          <el-input
+          <el-autocomplete
             v-model="keyword"
             size="large"
             clearable
+            :fetch-suggestions="querySearch"
+            :trigger-on-focus="true"
+            :debounce="150"
             placeholder="搜索店铺或美食，如：蛋炒饭、一食堂"
             class="hero-input"
+            @select="handleSelect"
+            @keyup.enter="applySearch"
           >
             <template #prefix>
               <el-icon><Search /></el-icon>
             </template>
-          </el-input>
+            <template #default="{ item }">
+              <div class="suggest-item">
+                <span class="suggest-icon">{{ item.type === 'shop' ? '🏪' : '🍜' }}</span>
+                <span class="suggest-name">{{ item.value }}</span>
+                <span class="suggest-type">{{ item.type === 'shop' ? '店铺' : '美食' }}</span>
+              </div>
+            </template>
+          </el-autocomplete>
           <el-button type="primary" size="large" class="hero-btn" @click="applySearch">搜索</el-button>
         </div>
         <div v-if="hotKeywords.length" class="hot-words">
@@ -71,8 +83,11 @@
           :can-add="canAddDish(product)"
           :adding="addingId === product.id"
           :add-tip="addTipOf(product)"
+          :favorited="favProductIds.includes(product.id)"
+          :favorite-busy="favBusyKey === 'product-' + product.id"
           @add="handleAddDish"
           @open="goShop(product.shopId)"
+          @toggle-favorite="toggleProductFav"
         />
       </div>
     </section>
@@ -118,7 +133,10 @@
               :shop="shop"
               :rating="shopRatingOf(shop.id)"
               :sales="shopSalesOf(shop.id)"
+              :favorited="favShopIds.includes(shop.id)"
+              :favorite-busy="favBusyKey === 'shop-' + shop.id"
               @open="goShop(shop.id)"
+              @toggle-favorite="toggleShopFav"
             />
           </el-col>
         </el-row>
@@ -149,6 +167,7 @@ import ShopCard from '@/components/student/ShopCard.vue'
 import EmptyState from '@/components/student/EmptyState.vue'
 import { getShopList, getShopProducts } from '@/api/shop'
 import { addCartItem } from '@/api/cart'
+import { getFavoriteIds, toggleFavorite } from '@/api/favorite'
 import { apiStatus } from '@/api/mock'
 import { isDemoMode } from '@/utils/demo'
 import { categoryNameOf, categoryIconOf, homeCategoryOf } from '@/utils/category'
@@ -166,6 +185,9 @@ const activeCategory = ref('all')
 const currentPage = ref(1)
 const pageSize = 6
 const addingId = ref(0)
+const favShopIds = ref([])
+const favProductIds = ref([])
+const favBusyKey = ref('')
 
 const hint = computed(() => {
   if (isDemoMode()) return '演示模式：数据来自浏览器本地假数据，下单与支付不会影响真实数据'
@@ -201,6 +223,37 @@ const hotKeywords = computed(() => {
     })
   return names
 })
+
+/* —— 搜索联想：基于已加载的店铺名与菜品名本地匹配 —— */
+const suggestionPool = computed(() => {
+  const map = new Map()
+  shops.value.forEach((shop) => {
+    const name = (shop.shopName || '').trim()
+    if (name && !map.has(`s:${name}`)) map.set(`s:${name}`, { value: name, type: 'shop' })
+  })
+  products.value.forEach((product) => {
+    const name = (product.name || '').trim()
+    if (name && !map.has(`d:${name}`)) map.set(`d:${name}`, { value: name, type: 'dish' })
+  })
+  return [...map.values()]
+})
+
+function querySearch(queryString, cb) {
+  const text = (queryString || '').trim().toLowerCase()
+  const pool = suggestionPool.value
+  const results = text
+    ? pool.filter((item) => item.value.toLowerCase().includes(text))
+    : [
+        ...hotKeywords.value.map((word) => ({ value: word, type: 'dish' })),
+        ...pool.filter((item) => item.type === 'shop').slice(0, 3)
+      ]
+  cb(results.slice(0, 8))
+}
+
+function handleSelect(item) {
+  keyword.value = item.value
+  currentPage.value = 1
+}
 
 /* —— 热门菜品：真实商品按销量排序，受分类与关键词筛选 —— */
 const hotDishes = computed(() => {
@@ -272,6 +325,60 @@ async function handleAddDish(product) {
     // 错误提示已由 request.js / mock 层给出
   } finally {
     addingId.value = 0
+  }
+}
+
+/* —— 收藏：店铺与菜品统一切换，成功后同步本地状态 —— */
+function setFavShop(id, favorited) {
+  const list = favShopIds.value.filter((item) => item !== id)
+  if (favorited) list.push(id)
+  favShopIds.value = list
+}
+
+function setFavProduct(id, favorited) {
+  const list = favProductIds.value.filter((item) => item !== id)
+  if (favorited) list.push(id)
+  favProductIds.value = list
+}
+
+async function toggleShopFav(shop) {
+  const key = `shop-${shop.id}`
+  if (favBusyKey.value) return
+  favBusyKey.value = key
+  try {
+    const res = await toggleFavorite({ targetType: 'SHOP', targetId: shop.id })
+    setFavShop(shop.id, Boolean(res?.favorited))
+    ElMessage.success(res?.favorited ? '已收藏店铺' : '已取消收藏')
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  } finally {
+    favBusyKey.value = ''
+  }
+}
+
+async function toggleProductFav(product) {
+  const key = `product-${product.id}`
+  if (favBusyKey.value) return
+  favBusyKey.value = key
+  try {
+    const res = await toggleFavorite({ targetType: 'PRODUCT', targetId: product.id })
+    setFavProduct(product.id, Boolean(res?.favorited))
+    ElMessage.success(res?.favorited ? '已收藏菜品' : '已取消收藏')
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  } finally {
+    favBusyKey.value = ''
+  }
+}
+
+async function loadFavoriteIds() {
+  try {
+    const data = await getFavoriteIds()
+    favShopIds.value = Array.isArray(data?.shopIds) ? data.shopIds.map(Number) : []
+    favProductIds.value = Array.isArray(data?.productIds) ? data.productIds.map(Number) : []
+  } catch (error) {
+    favShopIds.value = []
+    favProductIds.value = []
   }
 }
 
@@ -369,7 +476,10 @@ watch([keyword, onlyOpen], () => {
   currentPage.value = 1
 })
 
-onMounted(loadAll)
+onMounted(() => {
+  loadAll()
+  loadFavoriteIds()
+})
 </script>
 
 <style scoped>
@@ -394,6 +504,35 @@ onMounted(loadAll)
 .hero-btn {
   border-radius: 999px;
   padding: 0 26px;
+}
+
+/* —— 搜索联想下拉项 —— */
+.suggest-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.suggest-icon {
+  flex-shrink: 0;
+  font-size: 14px;
+}
+.suggest-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--s-text-primary);
+}
+.suggest-type {
+  flex-shrink: 0;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--s-caramel, #b97a3c);
+  background: rgba(255, 181, 71, 0.14);
+  padding: 3px 7px;
+  border-radius: 999px;
 }
 .hot-words {
   display: flex;

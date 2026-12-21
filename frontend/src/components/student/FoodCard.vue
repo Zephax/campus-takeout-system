@@ -8,6 +8,16 @@
       </el-image>
       <span v-else class="fc-letter">{{ (product.name || '菜').slice(0, 1) }}</span>
       <span v-if="product.spicyLevel > 0" class="fc-spicy">{{ spicyLabel }}</span>
+      <button
+        type="button"
+        class="fc-fav"
+        :class="{ active: favorited, busy: favoriteBusy }"
+        :aria-label="favorited ? '取消收藏' : '收藏菜品'"
+        :title="favorited ? '取消收藏' : '收藏菜品'"
+        @click.stop="onToggleFav"
+      >
+        <el-icon><component :is="favorited ? 'StarFilled' : 'Star'" /></el-icon>
+      </button>
     </div>
 
     <div class="fc-body">
@@ -48,9 +58,15 @@ const props = defineProps({
   shopName: { type: String, default: '' },
   canAdd: { type: Boolean, default: true },
   adding: { type: Boolean, default: false },
-  addTip: { type: String, default: '加入购物车' }
+  addTip: { type: String, default: '加入购物车' },
+  favorited: { type: Boolean, default: false },
+  favoriteBusy: { type: Boolean, default: false }
 })
-defineEmits(['add', 'open'])
+const emit = defineEmits(['add', 'open', 'toggle-favorite'])
+
+function onToggleFav() {
+  emit('toggle-favorite', props.product)
+}
 
 const SPICY = { 1: '微辣', 2: '中辣', 3: '超辣' }
 const spicyLabel = computed(() => SPICY[Number(props.product.spicyLevel)] || '')
@@ -104,6 +120,36 @@ const spicyLabel = computed(() => SPICY[Number(props.product.spicyLevel)] || '')
   color: var(--s-price);
   font-size: 11px;
   font-weight: 700;
+}
+.fc-fav {
+  position: absolute;
+  right: 10px;
+  top: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--s-text-muted);
+  font-size: 15px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(113, 59, 32, 0.12);
+  transition: color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+}
+.fc-fav:hover {
+  color: var(--s-orange);
+  transform: scale(1.08);
+}
+.fc-fav.active {
+  color: #f5a623;
+}
+.fc-fav.busy {
+  pointer-events: none;
+  opacity: 0.6;
 }
 .fc-body {
   display: flex;

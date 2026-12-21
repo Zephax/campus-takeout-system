@@ -7,6 +7,16 @@
     @click="$emit('open', shop)"
     @keydown.enter="$emit('open', shop)"
   >
+    <button
+      type="button"
+      class="sc-fav"
+      :class="{ active: favorited, busy: favoriteBusy }"
+      :aria-label="favorited ? '取消收藏' : '收藏店铺'"
+      :title="favorited ? '取消收藏' : '收藏店铺'"
+      @click.stop="onToggleFav"
+    >
+      <el-icon><component :is="favorited ? 'StarFilled' : 'Star'" /></el-icon>
+    </button>
     <div class="sc-head">
       <div class="sc-logo" :style="{ background: logoBg }">
         <el-image v-if="shop.logo" :src="shop.logo" fit="cover" lazy class="sc-logo-img">
@@ -55,9 +65,15 @@ import { formatMoney } from '@/utils/format'
 const props = defineProps({
   shop: { type: Object, required: true },
   rating: { type: String, default: '' },
-  sales: { type: Number, default: 0 }
+  sales: { type: Number, default: 0 },
+  favorited: { type: Boolean, default: false },
+  favoriteBusy: { type: Boolean, default: false }
 })
-defineEmits(['open'])
+const emit = defineEmits(['open', 'toggle-favorite'])
+
+function onToggleFav() {
+  emit('toggle-favorite', props.shop)
+}
 
 const LOGO_BG = ['#f97316', '#ffb547', '#e85d3f', '#c2571a', '#e5895c', '#8a5636']
 const logoBg = computed(() => LOGO_BG[Number(props.shop.id || 0) % LOGO_BG.length])
@@ -83,6 +99,36 @@ const logoBg = computed(() => LOGO_BG[Number(props.shop.id || 0) % LOGO_BG.lengt
   transform: translateY(-3px);
   border-color: #ffcf8a;
   box-shadow: var(--s-shadow-hover);
+}
+.sc-fav {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--s-text-muted);
+  font-size: 16px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(113, 59, 32, 0.12);
+  transition: color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+}
+.sc-fav:hover {
+  color: var(--s-orange);
+  transform: scale(1.08);
+}
+.sc-fav.active {
+  color: #f5a623;
+}
+.sc-fav.busy {
+  pointer-events: none;
+  opacity: 0.6;
 }
 .sc-head {
   display: flex;

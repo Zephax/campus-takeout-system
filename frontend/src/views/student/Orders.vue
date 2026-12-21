@@ -235,6 +235,35 @@
             placeholder="说说味道、分量或配送体验吧～"
           />
         </div>
+
+        <div class="review-images">
+          <div class="review-tip">晒图（选填，最多 6 张）</div>
+          <div class="img-grid">
+            <div v-for="(img, idx) in reviewForm.images" :key="idx" class="img-cell">
+              <el-image :src="img" fit="cover" class="img-preview">
+                <template #error><span class="img-error">加载失败</span></template>
+              </el-image>
+              <el-button class="img-remove" link type="danger" size="small" @click="removeReviewImage(idx)">
+                <el-icon><Delete /></el-icon>
+              </el-button>
+            </div>
+            <el-upload
+              v-if="reviewForm.images.length < 6"
+              class="img-uploader"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              :auto-upload="false"
+              :show-file-list="false"
+              :disabled="imageUploading"
+              :on-change="handleReviewImage"
+            >
+              <div class="img-uploader-inner">
+                <el-icon v-if="imageUploading" class="is-loading"><Loading /></el-icon>
+                <el-icon v-else><Plus /></el-icon>
+                <div class="uploader-text">{{ imageUploading ? '处理中…' : '添加图片' }}</div>
+              </div>
+            </el-upload>
+          </div>
+        </div>
       </template>
 
       <template #footer>
@@ -263,6 +292,7 @@ import {
 import { apiStatus } from '@/api/mock'
 import { isDemoMode } from '@/utils/demo'
 import { formatDateTime, formatMoney } from '@/utils/format'
+import { compressImage, validateImageFile } from '@/utils/image'
 
 const route = useRoute()
 const router = useRouter()
@@ -286,7 +316,8 @@ const currentOrder = ref(null)
 const reviewVisible = ref(false)
 const reviewSubmitting = ref(false)
 const reviewOrderTarget = ref(null)
-const reviewForm = reactive({ ratings: {}, content: '' })
+const reviewForm = reactive({ ratings: {}, content: '', images: [] })
+const imageUploading = ref(false)
 
 const SPICY_LEVELS = [
   { value: 0, label: '不辣', type: 'info' },
@@ -463,6 +494,7 @@ function openReview(order) {
   })
   reviewForm.ratings = ratings
   reviewForm.content = ''
+  reviewForm.images = []
   reviewVisible.value = true
 }
 
@@ -501,6 +533,28 @@ function fillAllFive() {
   reviewForm.ratings = ratings
 }
 
+async function handleReviewImage(uploadFile) {
+  const file = uploadFile?.raw
+  const message = validateImageFile(file)
+  if (message) {
+    ElMessage.error(message)
+    return
+  }
+  imageUploading.value = true
+  try {
+    const dataUrl = await compressImage(file, 800, 0.8)
+    reviewForm.images.push(dataUrl)
+  } catch (error) {
+    ElMessage.error(error?.message || '图片处理失败，请换一张图片')
+  } finally {
+    imageUploading.value = false
+  }
+}
+
+function removeReviewImage(index) {
+  reviewForm.images.splice(index, 1)
+}
+
 async function submitReview() {
   const target = reviewOrderTarget.value
   if (!target) return
@@ -514,7 +568,7 @@ async function submitReview() {
   }
   reviewSubmitting.value = true
   try {
-    const updated = await reviewOrder(target.id, { content: reviewForm.content, items })
+    const updated = await reviewOrder(target.id, { content: reviewForm.content, images: reviewForm.images, items })
     replaceOrder(updated)
     reviewVisible.value = false
     ElMessage.success('评价成功，感谢你的反馈')
@@ -808,6 +862,68 @@ onMounted(loadOrders)
 .review-content .review-tip {
   display: block;
   margin-bottom: 8px;
+}
+.review-images .review-tip {
+  display: block;
+  margin-bottom: 8px;
+}
+.img-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.img-cell {
+  position: relative;
+  width: 76px;
+  height: 76px;
+}
+.img-preview {
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+}
+.img-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 11px;
+  color: var(--s-text-secondary);
+}
+.img-remove {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+.img-uploader {
+  width: 76px;
+  height: 76px;
+}
+.img-uploader :deep(.el-upload) {
+  width: 100%;
+  height: 100%;
+  border: 1px dashed var(--s-border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+.img-uploader :deep(.el-upload:hover) {
+  border-color: var(--s-orange);
+}
+.img-uploader-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 4px;
+  color: var(--s-text-secondary);
+  font-size: 12px;
 }
 
 @media (max-width: 768px) {

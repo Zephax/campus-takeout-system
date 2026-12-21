@@ -25,6 +25,7 @@
 
         <div class="s-header-right">
           <span v-if="demoMode" class="s-demo-chip" title="当前为本地演示模式，数据为本地模拟数据">演示模式</span>
+          <NotificationBell />
           <router-link to="/student/cart" class="s-cart" title="购物车">
             <el-badge :value="cartCount" :hidden="!cartCount" :max="99">
               <el-icon :size="21"><ShoppingCart /></el-icon>
@@ -100,6 +101,7 @@ import { useUserStore } from '@/stores/user'
 import { SITE_EN, SITE_NAME } from '@/utils/constants'
 import { getCart } from '@/api/cart'
 import { isDemoMode } from '@/utils/demo'
+import NotificationBell from '@/components/common/NotificationBell.vue'
 import logoImg from '@/assets/logo.png'
 import '@/assets/student.css'
 
@@ -111,12 +113,16 @@ const navItems = [
   { key: 'home', title: '首页', icon: 'House', to: '/student/home' },
   { key: 'shops', title: '美食店铺', icon: 'Food', to: { path: '/student/home', hash: '#shops' } },
   { key: 'orders', title: '我的订单', icon: 'Tickets', to: '/student/orders' },
+  { key: 'reviews', title: '我的评价', icon: 'Star', to: '/student/reviews' },
+  { key: 'favorites', title: '我的收藏', icon: 'Star', to: '/student/favorites' },
   { key: 'ai', title: '福小厨', icon: 'MagicStick', to: '/student/ai' }
 ]
 
 const tabItems = [
   { key: 'home', title: '首页', icon: 'House', to: '/student/home' },
   { key: 'orders', title: '订单', icon: 'Tickets', to: '/student/orders' },
+  { key: 'reviews', title: '评价', icon: 'Star', to: '/student/reviews' },
+  { key: 'favorites', title: '收藏', icon: 'Star', to: '/student/favorites' },
   { key: 'ai', title: '福小厨', icon: 'MagicStick', to: '/student/ai' },
   { key: 'cart', title: '购物车', icon: 'ShoppingCart', to: '/student/cart' }
 ]

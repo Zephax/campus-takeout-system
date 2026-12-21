@@ -47,6 +47,7 @@
           <span class="accent"></span>
           <span>{{ route.meta.title || SITE_TITLE }}</span>
         </div>
+        <NotificationBell />
       </el-header>
       <el-main class="content">
         <router-view v-slot="{ Component, route: childRoute }">
@@ -65,6 +66,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { MENU_BY_ROLE, ROLE_META, SITE_EN, SITE_NAME, SITE_TITLE } from '@/utils/constants'
 import { isDemoMode } from '@/utils/demo'
+import NotificationBell from '@/components/common/NotificationBell.vue'
 import logoImg from '@/assets/logo.png'
 
 const route = useRoute()
@@ -284,6 +286,7 @@ function handleLogout() {
 .header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   height: 60px;
   padding: 0 24px;
   background: rgba(255, 255, 255, 0.85);

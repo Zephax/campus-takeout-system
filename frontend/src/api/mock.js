@@ -14,6 +14,7 @@ import { isDemoMode } from '@/utils/demo'
 
 const CART_KEY = 'takeout.mockCart'
 const ORDER_KEY = 'takeout.mockOrders'
+const FAV_KEY = 'takeout.mockFavorites'
 
 /** 页面用到的降级状态（响应式，切换路由时由 router 重置） */
 export const apiStatus = reactive({ degraded: false, reason: '' })
@@ -309,6 +310,95 @@ export function mockAiSessions() {
 /** 演示模式无历史消息 */
 export function mockAiSessionMessages() {
   return []
+}
+
+/* --------------------------------- 收藏 --------------------------------- */
+
+function readFavorites() {
+  return readJson(FAV_KEY, null) || []
+}
+
+function writeFavorites(list) {
+  writeJson(FAV_KEY, list)
+}
+
+/** 演示模式预置一条店铺收藏与一条菜品收藏，便于直接看到效果 */
+function ensureFavoriteSeed() {
+  if (localStorage.getItem(FAV_KEY) !== null) return
+  writeFavorites([
+    { targetType: 'SHOP', targetId: 1 },
+    { targetType: 'PRODUCT', targetId: 2 }
+  ])
+}
+
+function favoriteItemView(row) {
+  if (row.targetType === 'SHOP') {
+    const shop = findShop(row.targetId)
+    if (!shop || !isShopVisibleMock(shop)) return null
+    return {
+      id: row.id ?? `SHOP-${row.targetId}`,
+      targetType: 'SHOP',
+      targetId: shop.id,
+      createTime: row.createTime || null,
+      shop: clone(shop)
+    }
+  }
+  const product = findProduct(row.targetId)
+  if (!product || product.status !== 1) return null
+  const shop = findShop(product.shopId)
+  return {
+    id: row.id ?? `PRODUCT-${row.targetId}`,
+    targetType: 'PRODUCT',
+    targetId: product.id,
+    createTime: row.createTime || null,
+    product: clone(productWithShop(product)),
+    productShopName: shop?.shopName || ''
+  }
+}
+
+export function mockListFavorites() {
+  ensureFavoriteSeed()
+  return readFavorites()
+    .map(favoriteItemView)
+    .filter(Boolean)
+}
+
+export function mockFavoriteIds() {
+  ensureFavoriteSeed()
+  const shopIds = []
+  const productIds = []
+  readFavorites().forEach((row) => {
+    if (row.targetType === 'SHOP') shopIds.push(Number(row.targetId))
+    else productIds.push(Number(row.targetId))
+  })
+  return { shopIds, productIds }
+}
+
+export function mockToggleFavorite(payload = {}) {
+  const targetType = String(payload.targetType || '').trim().toUpperCase()
+  const targetId = Number(payload.targetId)
+  if (targetType !== 'SHOP' && targetType !== 'PRODUCT') throw fail('收藏类型不正确')
+  if (!targetId) throw fail('收藏目标不能为空')
+
+  if (targetType === 'SHOP') {
+    const shop = findShop(targetId)
+    if (!shop || !isShopVisibleMock(shop)) throw fail('店铺不存在或已下线')
+  } else {
+    const product = findProduct(targetId)
+    if (!product || product.status !== 1) throw fail('菜品不存在或已下架')
+  }
+
+  ensureFavoriteSeed()
+  const list = readFavorites()
+  const index = list.findIndex((row) => row.targetType === targetType && Number(row.targetId) === targetId)
+  if (index >= 0) {
+    list.splice(index, 1)
+    writeFavorites(list)
+    return { favorited: false }
+  }
+  list.push({ targetType, targetId })
+  writeFavorites(list)
+  return { favorited: true }
 }
 
 /* -------------------------------- 购物车 -------------------------------- */
@@ -657,15 +747,92 @@ export function mockReviewOrder(orderId, payload = {}) {
   }
   const content = String(payload.content || '').trim()
   if (content.length > 500) throw fail('评价内容最多 500 字')
+  const images = Array.isArray(payload.images) ? payload.images.slice(0, 6) : []
   order.reviewed = true
   order.reviewItems = ratings
   order.reviewContent = content || null
+  order.reviewImages = images
+  order.reviewCreateTime = nowIso()
   writeOrders(orders)
   return clone(order)
+}
+
+/** 店铺评价列表（演示模式：汇总本店已评价订单，按订单聚合分页） */
+export function mockShopReviews(shopId, params = {}) {
+  const page = Math.max(1, Number(params.page) || 1)
+  const size = Math.max(1, Number(params.size) || 10)
+  const start = (page - 1) * size
+  const list = readOrders()
+    .filter((order) => order.shopId === Number(shopId) && order.reviewed)
+    .slice()
+    .sort((a, b) => new Date(b.reviewCreateTime || b.confirmTime || b.createTime) - new Date(a.reviewCreateTime || a.confirmTime || a.createTime))
+    .map((order) => {
+      const reviewItems = Array.isArray(order.reviewItems) ? order.reviewItems : []
+      return {
+        orderId: order.id,
+        orderNo: order.orderNo,
+        shopId: order.shopId,
+        userNickname: '我',
+        createTime: order.reviewCreateTime || order.confirmTime || order.createTime,
+        content: order.reviewContent || null,
+        images: Array.isArray(order.reviewImages) ? order.reviewImages : [],
+        reply: order.reviewReply || null,
+        replyTime: order.reviewReplyTime || null,
+        items: (order.items || []).map((item) => {
+          const rated = reviewItems.find((entry) => Number(entry.productId) === Number(item.productId))
+          return { productId: item.productId, productName: item.productName, rating: rated?.rating ?? 5 }
+        })
+      }
+    })
+  return {
+    records: clone(list.slice(start, start + size)),
+    total: list.length,
+    current: page,
+    size,
+    pages: Math.ceil(list.length / size)
+  }
+}
+
+/** 我的评价列表（演示模式：所有本地订单都视为当前用户下单，返回已评价订单按订单聚合分页） */
+export function mockMyReviews(params = {}) {
+  const page = Math.max(1, Number(params.page) || 1)
+  const size = Math.max(1, Number(params.size) || 10)
+  const start = (page - 1) * size
+  const list = readOrders()
+    .filter((order) => order.reviewed)
+    .slice()
+    .sort((a, b) => new Date(b.reviewCreateTime || b.confirmTime || b.createTime) - new Date(a.reviewCreateTime || a.confirmTime || a.createTime))
+    .map((order) => {
+      const reviewItems = Array.isArray(order.reviewItems) ? order.reviewItems : []
+      return {
+        orderId: order.id,
+        orderNo: order.orderNo,
+        shopId: order.shopId,
+        shopName: order.shopName || null,
+        userNickname: '我',
+        createTime: order.reviewCreateTime || order.confirmTime || order.createTime,
+        content: order.reviewContent || null,
+        images: Array.isArray(order.reviewImages) ? order.reviewImages : [],
+        reply: order.reviewReply || null,
+        replyTime: order.reviewReplyTime || null,
+        items: (order.items || []).map((item) => {
+          const rated = reviewItems.find((entry) => Number(entry.productId) === Number(item.productId))
+          return { productId: item.productId, productName: item.productName, rating: rated?.rating ?? 5 }
+        })
+      }
+    })
+  return {
+    records: clone(list.slice(start, start + size)),
+    total: list.length,
+    current: page,
+    size,
+    pages: Math.ceil(list.length / size)
+  }
 }
 
 /** 演示模式重置：清空本地购物车与订单，便于反复演示 */
 export function resetMockData() {
   localStorage.removeItem(CART_KEY)
   localStorage.removeItem(ORDER_KEY)
+  localStorage.removeItem(FAV_KEY)
 }

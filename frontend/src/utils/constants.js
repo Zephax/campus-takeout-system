@@ -21,13 +21,15 @@ export const MENU_BY_ROLE = {
     { path: '/student/home', title: '店铺列表', icon: 'Shop' },
     { path: '/student/cart', title: '购物车', icon: 'ShoppingCart' },
     { path: '/student/orders', title: '我的订单', icon: 'Tickets' },
+    { path: '/student/reviews', title: '我的评价', icon: 'Star' },
     { path: '/student/ai', title: '福小厨', icon: 'MagicStick' }
   ],
   MERCHANT: [
     { path: '/merchant/home', title: '商家首页', icon: 'DataLine' },
     { path: '/merchant/profile', title: '店铺资料', icon: 'Shop' },
     { path: '/merchant/products', title: '菜品管理', icon: 'Dish' },
-    { path: '/merchant/orders', title: '订单管理', icon: 'Tickets' }
+    { path: '/merchant/orders', title: '订单管理', icon: 'Tickets' },
+    { path: '/merchant/reviews', title: '评价管理', icon: 'Star' }
   ],
   ADMIN: [
     { path: '/admin/users', title: '用户管理', icon: 'User' },

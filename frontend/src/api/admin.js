@@ -1,6 +1,7 @@
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request'
 import { withStrict } from './mock'
+import { readReports, writeReports, seedReports } from './report'
 
 /**
  * 管理员端接口封装（用户管理 / 商家管理）。
@@ -400,6 +401,51 @@ function mockAuditShopChange(id, auditStatus, rejectReason) {
   return mockShopChangeDetail(id)
 }
 
+/* -------------------------------- 店铺举报审核 -------------------------------- */
+
+function mockReportPage(params = {}) {
+  seedReports()
+  const keyword = String(params.keyword || '').trim()
+  const status = String(params.status || '').trim()
+  let list = readReports().slice()
+  if (keyword) {
+    list = list.filter((item) => `${item.shopName || ''}${item.reporterName || ''}`.includes(keyword))
+  }
+  if (status) list = list.filter((item) => item.status === status)
+  list = list.slice().sort((a, b) => Number(b.id) - Number(a.id))
+  return paginate(list, params)
+}
+
+function mockAuditReport(id, action, note, forceCloseShop) {
+  seedReports()
+  const list = readReports()
+  const report = list.find((item) => Number(item.id) === Number(id))
+  if (!report) throw fail('举报不存在')
+  if (!['HANDLED', 'DISMISSED'].includes(action)) throw fail('处理结果不合法')
+  if (report.status !== 'PENDING') throw fail('该举报已处理，请勿重复操作')
+  const handleNote = String(note || '').trim()
+  if (action === 'DISMISSED' && !handleNote) throw fail('驳回举报时必须填写驳回原因')
+
+  report.status = action
+  report.handlerId = 1
+  report.handlerName = 'admin'
+  report.handleNote = handleNote
+  report.handleTime = new Date().toISOString()
+
+  if (action === 'HANDLED' && forceCloseShop) {
+    const store = readStore()
+    const merchant = store.merchants.find((item) => Number(item.shopId) === Number(report.shopId))
+    if (merchant) {
+      merchant.adminControlStatus = 'FORCE_CLOSED'
+      merchant.adminControlReason = `举报成立强制关闭：${report.reason}`
+      merchant.businessStatus = 'CLOSED'
+      writeStore(store)
+    }
+  }
+  writeReports(list)
+  return clone(report)
+}
+
 /* -------------------------------- 对外接口 -------------------------------- */
 
 export const getAdminUsers = (params) =>
@@ -454,4 +500,16 @@ export const auditAdminShopChange = (id, auditStatus, rejectReason) =>
   withStrict(
     () => request.put(`/admin/shop-change-requests/${id}/audit`, { auditStatus, rejectReason }),
     () => mockAuditShopChange(id, auditStatus, rejectReason)
+  )
+
+export const getAdminReports = (params) =>
+  withStrict(
+    () => request.get('/admin/reports', { params }),
+    () => mockReportPage(params)
+  )
+
+export const auditAdminReport = (id, action, note, forceCloseShop) =>
+  withStrict(
+    () => request.put(`/admin/reports/${id}/audit`, { action, note, forceCloseShop }),
+    () => mockAuditReport(id, action, note, forceCloseShop)
   )

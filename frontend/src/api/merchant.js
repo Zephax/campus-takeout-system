@@ -168,6 +168,15 @@ const seedOrders = () => [
     acceptTime: minutesAgo(26 * 60 - 2),
     prepareTime: minutesAgo(26 * 60 - 5),
     finishTime: minutesAgo(26 * 60 - 18),
+    reviewed: true,
+    reviewCreateTime: minutesAgo(20 * 60),
+    reviewContent: '番茄炒蛋酸甜可口，蛋炒饭分量很足，下次还点！',
+    reviewItems: [
+      { productId: 4, rating: 5 },
+      { productId: 1, rating: 4 }
+    ],
+    reviewReply: null,
+    reviewReplyTime: null,
     items: [
       { id: 6, productId: 4, productName: '番茄炒蛋', price: 13.0, quantity: 1, subtotal: 13.0 },
       { id: 7, productId: 1, productName: '蛋炒饭', price: 12.0, quantity: 1, subtotal: 12.0 }
@@ -428,6 +437,50 @@ function mockCompleteMerchantOrder(id) {
   order.finishTime = new Date().toISOString()
   writeStore(store)
   return clone(order)
+}
+
+/* -------------------------------- 评价 -------------------------------- */
+
+function reviewViewOf(order) {
+  const reviewItems = Array.isArray(order.reviewItems) ? order.reviewItems : []
+  return {
+    orderId: order.id,
+    orderNo: order.orderNo,
+    shopId: order.shopId,
+    userNickname: order.receiverName,
+    createTime: order.reviewCreateTime || order.finishTime,
+    content: order.reviewContent || null,
+    images: Array.isArray(order.reviewImages) ? order.reviewImages : [],
+    reply: order.reviewReply || null,
+    replyTime: order.reviewReplyTime || null,
+    items: (order.items || []).map((item) => {
+      const rated = reviewItems.find((entry) => Number(entry.productId) === Number(item.productId))
+      return { productId: item.productId, productName: item.productName, rating: rated?.rating ?? 5 }
+    })
+  }
+}
+
+function mockMerchantReviews(params = {}) {
+  const shopId = Number(params.shopId || DEMO_SHOP_ID)
+  const list = readStore()
+    .orders.filter((order) => order.shopId === shopId && order.reviewed)
+    .slice()
+    .sort((a, b) => new Date(b.reviewCreateTime || b.finishTime) - new Date(a.reviewCreateTime || a.finishTime))
+    .map(reviewViewOf)
+  return paginate(list, params)
+}
+
+function mockReplyMerchantReview(orderId, payload = {}) {
+  const store = readStore()
+  const order = findOrderOrFail(store, orderId)
+  if (!order.reviewed) throw fail('该订单暂无评价')
+  const reply = String(payload.reply || '').trim()
+  if (!reply) throw fail('请填写回复内容')
+  if (reply.length > 500) throw fail('回复内容最多 500 字')
+  order.reviewReply = reply
+  order.reviewReplyTime = new Date().toISOString()
+  writeStore(store)
+  return reviewViewOf(order)
 }
 
 /* -------------------------------- 经营统计 -------------------------------- */
@@ -774,6 +827,18 @@ export const completeMerchantOrder = (id) =>
   withStrict(
     () => request.post(`/merchant/orders/${id}/complete`),
     () => mockCompleteMerchantOrder(id)
+  )
+
+export const getMerchantReviews = (params) =>
+  withFallback(
+    () => request.get('/merchant/reviews', { params }),
+    () => mockMerchantReviews(params)
+  )
+
+export const replyMerchantReview = (orderId, data) =>
+  withStrict(
+    () => request.post(`/merchant/reviews/${orderId}/reply`, data),
+    () => mockReplyMerchantReview(orderId, data)
   )
 
 export const getMerchantOverview = () =>

@@ -25,6 +25,8 @@ const routes = [
       { path: 'shop/:id', name: 'ShopDetail', component: () => import('@/views/student/ShopDetail.vue'), meta: { title: '店铺详情', roles: ['STUDENT'] } },
       { path: 'cart', name: 'Cart', component: () => import('@/views/student/Cart.vue'), meta: { title: '购物车', roles: ['STUDENT'] } },
       { path: 'orders', name: 'Orders', component: () => import('@/views/student/Orders.vue'), meta: { title: '我的订单', roles: ['STUDENT'] } },
+      { path: 'reviews', name: 'StudentReviews', component: () => import('@/views/student/Reviews.vue'), meta: { title: '我的评价', roles: ['STUDENT'] } },
+      { path: 'favorites', name: 'Favorites', component: () => import('@/views/student/Favorites.vue'), meta: { title: '我的收藏', roles: ['STUDENT'] } },
       { path: 'ai', name: 'AiAssistant', component: () => import('@/views/student/AiAssistant.vue'), meta: { title: '福小厨', roles: ['STUDENT'] } }
     ]
   },
@@ -37,6 +39,7 @@ const routes = [
       { path: 'merchant/profile', name: 'MerchantShopProfile', component: () => import('@/views/merchant/ShopProfile.vue'), meta: { title: '店铺资料', roles: ['MERCHANT'] } },
       { path: 'merchant/products', name: 'MerchantProducts', component: () => import('@/views/merchant/Products.vue'), meta: { title: '菜品管理', roles: ['MERCHANT'] } },
       { path: 'merchant/orders', name: 'MerchantOrders', component: () => import('@/views/merchant/Orders.vue'), meta: { title: '订单管理', roles: ['MERCHANT'] } },
+      { path: 'merchant/reviews', name: 'MerchantReviews', component: () => import('@/views/merchant/Reviews.vue'), meta: { title: '评价管理', roles: ['MERCHANT'] } },
       { path: 'admin/users', name: 'AdminUsers', component: () => import('@/views/admin/Users.vue'), meta: { title: '用户管理', roles: ['ADMIN'] } },
       { path: 'admin/merchants', name: 'AdminMerchants', component: () => import('@/views/admin/Merchants.vue'), meta: { title: '商家管理', roles: ['ADMIN'] } }
     ]

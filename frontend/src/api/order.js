@@ -7,7 +7,8 @@ import {
   mockCancelOrder,
   mockPayOrder,
   mockConfirmOrder,
-  mockReviewOrder
+  mockReviewOrder,
+  mockMyReviews
 } from './mock'
 
 /** 订单状态与后端 OrderStatus 枚举保持一致，直接使用 code 字符串。 */
@@ -67,9 +68,16 @@ export const confirmOrder = (id) =>
     () => mockConfirmOrder(id)
   )
 
-/** 提交订单评价：{ content, items: [{ productId, rating }] }，每单一次 */
+/** 提交订单评价：{ content, images, items: [{ productId, rating }] }，每单一次 */
 export const reviewOrder = (id, data) =>
   withFallback(
     () => request.post(`/orders/${id}/review`, data),
     () => mockReviewOrder(id, data)
+  )
+
+/** 我的评价列表（分页，返回 Page<ReviewView>） */
+export const getMyReviews = (params = {}) =>
+  withFallback(
+    () => request.get('/my/reviews', { params }),
+    () => mockMyReviews(params)
   )

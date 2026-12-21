@@ -5,7 +5,7 @@
         <h2>商家管理</h2>
         <p class="sub">审核商家入驻与店铺资料修改申请，管理店铺营业状态及强制关闭管控</p>
       </div>
-      <el-button :loading="activeTab === 'merchant' ? loading : changeLoading" @click="refreshActive">
+      <el-button :loading="refreshing" @click="refreshActive">
         <el-icon><Refresh /></el-icon>
         <span>刷新</span>
       </el-button>
@@ -288,6 +288,105 @@
           />
         </el-card>
       </el-tab-pane>
+
+      <!-- 举报审核 -->
+      <el-tab-pane label="举报审核" name="report">
+        <el-card shadow="never" class="filter-card">
+          <el-input
+            v-model="reportQuery.keyword"
+            class="search"
+            clearable
+            placeholder="搜索店铺名称 / 举报人"
+            @keyup.enter="handleReportSearch"
+            @clear="handleReportSearch"
+          >
+            <template #prefix>
+              <el-icon><Search /></el-icon>
+            </template>
+          </el-input>
+          <el-select
+            v-model="reportQuery.status"
+            class="select"
+            placeholder="全部处理状态"
+            clearable
+            @change="handleReportSearch"
+          >
+            <el-option v-for="(item, value) in REPORT_STATUS" :key="value" :label="item.text" :value="value" />
+          </el-select>
+          <el-button type="primary" plain @click="handleReportSearch">查询</el-button>
+          <el-button @click="resetReportQuery">重置</el-button>
+        </el-card>
+
+        <el-card shadow="never" class="tech-card">
+          <el-table v-loading="reportLoading" :data="reports" row-key="id" empty-text="暂无举报记录">
+            <el-table-column label="举报店铺" min-width="180">
+              <template #default="{ row }">
+                <div class="merchant-name">{{ row.shopName || '（店铺已删除）' }}</div>
+                <div class="shop-name">{{ row.shopAddress || '-' }}</div>
+              </template>
+            </el-table-column>
+            <el-table-column label="举报人" width="120">
+              <template #default="{ row }">{{ row.reporterName || '匿名' }}</template>
+            </el-table-column>
+            <el-table-column label="举报类型" width="100" align="center">
+              <template #default="{ row }">
+                <el-tag size="small" effect="plain" type="warning">{{ reportTypeOf(row.type) }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="举报原因" min-width="220">
+              <template #default="{ row }">
+                <el-tooltip
+                  :content="row.reason"
+                  placement="top"
+                  :disabled="!row.reason || row.reason.length < 30"
+                >
+                  <div class="report-reason-cell">{{ row.reason || '-' }}</div>
+                </el-tooltip>
+              </template>
+            </el-table-column>
+            <el-table-column label="图片" width="70" align="center">
+              <template #default="{ row }">
+                <span :class="row.images?.length ? 'img-count' : 'muted'">
+                  {{ row.images?.length ? `${row.images.length} 张` : '-' }}
+                </span>
+              </template>
+            </el-table-column>
+            <el-table-column label="提交时间" width="160">
+              <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
+            </el-table-column>
+            <el-table-column label="处理状态" width="100" align="center">
+              <template #default="{ row }">
+                <el-tag size="small" :type="reportStatusOf(row.status).type">
+                  {{ reportStatusOf(row.status).text }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="130" align="center" fixed="right">
+              <template #default="{ row }">
+                <el-button
+                  size="small"
+                  :type="row.status === 'PENDING' ? 'primary' : 'default'"
+                  plain
+                  @click="openReportDetail(row)"
+                >
+                  {{ row.status === 'PENDING' ? '审核' : '查看详情' }}
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+
+          <el-pagination
+            v-model:current-page="reportPage"
+            v-model:page-size="reportPageSize"
+            class="pager"
+            layout="total, prev, pager, next"
+            :page-size="reportPageSize"
+            :total="reportTotal"
+            background
+            @current-change="loadReports"
+          />
+        </el-card>
+      </el-tab-pane>
     </el-tabs>
 
     <!-- 店铺资料修改详情 / 审核 -->
@@ -427,6 +526,107 @@
         </template>
       </template>
     </el-dialog>
+
+    <!-- 举报审核详情 -->
+    <el-dialog
+      v-model="reportDetailVisible"
+      title="举报审核"
+      width="640px"
+      top="8vh"
+      :close-on-click-modal="false"
+      class="report-dialog"
+    >
+      <template v-if="reportDetail">
+        <div class="detail-head">
+          <div>
+            <div class="detail-title">
+              <span>{{ reportDetail.shopName || '（店铺已删除）' }}</span>
+              <el-tag size="small" :type="reportStatusOf(reportDetail.status).type">
+                {{ reportStatusOf(reportDetail.status).text }}
+              </el-tag>
+            </div>
+            <div class="detail-sub">
+              举报人：{{ reportDetail.reporterName || '匿名' }}
+              · 举报类型：{{ reportTypeOf(reportDetail.type) }}
+            </div>
+          </div>
+          <div class="detail-meta">
+            <div>提交时间：{{ formatDateTime(reportDetail.createTime) }}</div>
+            <div v-if="reportDetail.handleTime">
+              处理时间：{{ formatDateTime(reportDetail.handleTime) }}
+              <span v-if="reportDetail.handlerName"> · 处理人：{{ reportDetail.handlerName }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-title">举报原因</div>
+        <div class="report-reason">{{ reportDetail.reason || '（未填写）' }}</div>
+
+        <template v-if="reportDetail.images?.length">
+          <div class="section-title">上传凭证（{{ reportDetail.images.length }} 张）</div>
+          <div class="report-img-grid">
+            <el-image
+              v-for="(img, idx) in reportDetail.images"
+              :key="idx"
+              :src="img"
+              fit="cover"
+              class="report-img"
+              :preview-src-list="reportDetail.images"
+              :initial-index="idx"
+              preview-teleported
+            >
+              <template #error><span class="muted">图片加载失败</span></template>
+            </el-image>
+          </div>
+        </template>
+
+        <template v-if="reportDetail.status === 'PENDING'">
+          <div class="section-title">审核决定</div>
+          <el-alert
+            class="audit-tip"
+            type="info"
+            :closable="false"
+            show-icon
+            title="举报成立将记录处理结果，并可选择同时强制关闭该店铺；驳回时需填写驳回原因。"
+          />
+          <el-input
+            v-model="reportNote"
+            type="textarea"
+            :rows="3"
+            maxlength="200"
+            show-word-limit
+            placeholder="处理说明（驳回时必填；举报成立时选填）"
+          />
+          <el-checkbox v-model="reportForceClose" class="force-close">
+            举报成立并同时强制关闭该店铺
+          </el-checkbox>
+        </template>
+        <template v-else>
+          <el-alert
+            class="detail-alert"
+            :type="reportDetail.status === 'HANDLED' ? 'error' : 'info'"
+            :closable="false"
+            show-icon
+            :title="reportDetail.status === 'HANDLED' ? '已判定举报成立' : '已驳回举报'"
+            :description="reportDetail.handleNote || '未填写处理说明'"
+          />
+        </template>
+      </template>
+
+      <template #footer>
+        <el-button @click="reportDetailVisible = false">
+          {{ reportDetail?.status === 'PENDING' ? '取消' : '关闭' }}
+        </el-button>
+        <template v-if="reportDetail?.status === 'PENDING'">
+          <el-button type="danger" plain :loading="reportAuditing" @click="handleAuditReport('DISMISSED')">
+            驳回举报
+          </el-button>
+          <el-button type="primary" :loading="reportAuditing" @click="handleAuditReport('HANDLED')">
+            举报成立
+          </el-button>
+        </template>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -436,16 +636,19 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   adminControlStatusOf,
   auditAdminMerchant,
+  auditAdminReport,
   auditAdminShopChange,
   AUDIT_STATUS,
   auditStatusOf,
   businessStatusOf,
   controlAdminMerchantShop,
   getAdminMerchants,
+  getAdminReports,
   getAdminShopChangeDetail,
   getAdminShopChangeRequests,
   updateAdminMerchantShopStatus
 } from '@/api/admin'
+import { REPORT_STATUS, reportStatusOf, reportTypeOf } from '@/api/report'
 import { apiStatus } from '@/api/mock'
 import { isDemoMode } from '@/utils/demo'
 import { formatDateTime } from '@/utils/format'
@@ -474,10 +677,30 @@ const detail = ref(null)
 const auditRejectReason = ref('')
 const auditing = ref(false)
 
+const reports = ref([])
+const reportLoading = ref(false)
+const reportLoaded = ref(false)
+const reportTotal = ref(0)
+const reportPage = ref(1)
+const reportPageSize = ref(10)
+const reportQuery = reactive({ keyword: '', status: '' })
+
+const reportDetailVisible = ref(false)
+const reportDetail = ref(null)
+const reportNote = ref('')
+const reportForceClose = ref(false)
+const reportAuditing = ref(false)
+
 const hint = computed(() => {
   if (isDemoMode()) return '演示模式：商家与审核数据为本地假数据，管控、审核结果只保存在浏览器本地'
   if (apiStatus.degraded) return `后端接口暂不可用（${apiStatus.reason}），当前展示的数据可能不是最新状态`
   return ''
+})
+
+const refreshing = computed(() => {
+  if (activeTab.value === 'merchant') return loading.value
+  if (activeTab.value === 'shopChange') return changeLoading.value
+  return reportLoading.value
 })
 
 /* ------------------------------ 商家入驻审核 ------------------------------ */
@@ -686,11 +909,15 @@ function handleTabChange(name) {
   if (name === 'shopChange' && !changeLoaded.value) {
     loadShopChanges()
   }
+  if (name === 'report' && !reportLoaded.value) {
+    loadReports()
+  }
 }
 
 function refreshActive() {
   if (activeTab.value === 'merchant') loadMerchants()
-  else loadShopChanges()
+  else if (activeTab.value === 'shopChange') loadShopChanges()
+  else loadReports()
 }
 
 const SNAPSHOT_FIELDS = [
@@ -781,6 +1008,77 @@ async function handleAuditChange(auditStatus) {
     // 错误提示已由 request.js / mock 层给出
   } finally {
     auditing.value = false
+  }
+}
+
+/* ------------------------------ 店铺举报审核 ------------------------------ */
+
+async function loadReports() {
+  reportLoading.value = true
+  try {
+    const params = { keyword: reportQuery.keyword.trim(), page: reportPage.value, size: reportPageSize.value }
+    if (reportQuery.status) params.status = reportQuery.status
+    const data = await getAdminReports(params)
+    const records = data?.records || data?.list || (Array.isArray(data) ? data : [])
+    reports.value = records
+    reportTotal.value = Number(data?.total ?? records.length)
+    reportLoaded.value = true
+  } catch (error) {
+    reports.value = []
+    reportTotal.value = 0
+  } finally {
+    reportLoading.value = false
+  }
+}
+
+function handleReportSearch() {
+  reportPage.value = 1
+  loadReports()
+}
+
+function resetReportQuery() {
+  reportQuery.keyword = ''
+  reportQuery.status = ''
+  handleReportSearch()
+}
+
+function openReportDetail(row) {
+  reportDetail.value = row
+  reportNote.value = ''
+  reportForceClose.value = false
+  reportDetailVisible.value = true
+}
+
+async function handleAuditReport(action) {
+  if (!reportDetail.value) return
+  const dismissed = action === 'DISMISSED'
+  const note = reportNote.value.trim()
+  if (dismissed && !note) {
+    ElMessage.warning('驳回举报时必须填写驳回原因')
+    return
+  }
+  const forceClose = dismissed ? false : reportForceClose.value
+  if (!dismissed && forceClose) {
+    try {
+      await ElMessageBox.confirm(
+        `举报成立后将强制关闭「${reportDetail.value.shopName || '该店铺'}」，学生端不可见且无法下单，确认继续吗？`,
+        '举报成立并强制关闭',
+        { type: 'warning', confirmButtonText: '确认处理', cancelButtonText: '取消' }
+      )
+    } catch (error) {
+      return
+    }
+  }
+  reportAuditing.value = true
+  try {
+    const updated = await auditAdminReport(reportDetail.value.id, action, note, forceClose)
+    reportDetail.value = updated
+    ElMessage.success(dismissed ? '已驳回举报' : '已判定举报成立')
+    loadReports()
+  } catch (error) {
+    // 错误提示已由 request.js / mock 层给出
+  } finally {
+    reportAuditing.value = false
   }
 }
 
@@ -944,6 +1242,38 @@ onMounted(loadMerchants)
 }
 .audit-tip {
   margin-bottom: 12px;
+}
+.report-reason-cell {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-regular);
+}
+.img-count {
+  color: var(--brand-primary-strong);
+  font-size: 12px;
+}
+.report-reason {
+  color: var(--text-regular);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.report-img-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.report-img {
+  width: 88px;
+  height: 88px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+}
+.force-close {
+  margin-top: 12px;
 }
 @media (max-width: 768px) {
   .page-head {

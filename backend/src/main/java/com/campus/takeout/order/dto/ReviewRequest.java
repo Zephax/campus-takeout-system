@@ -20,6 +20,10 @@ public class ReviewRequest {
     @Size(max = 500, message = "评价内容最多 500 字")
     private String content;
 
+    /** 评价图片（选填，压缩后的 dataURL 列表），整单共享写入每条菜品评价记录 */
+    @Size(max = 6, message = "最多上传 6 张图片")
+    private List<String> images;
+
     /** 菜品逐项评分（至少一项） */
     @Valid
     @NotEmpty(message = "请至少对一个菜品评分")

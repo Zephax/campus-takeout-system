@@ -259,10 +259,6 @@
               </div>
             </div>
             <div class="status-actions">
-              <el-button plain @click="router.push('/merchant/profile')">
-                <el-icon><EditPen /></el-icon>
-                <span>店铺资料</span>
-              </el-button>
               <el-button
                 v-if="onboarding?.businessStatus === 'OPEN'"
                 type="warning"
@@ -316,17 +312,10 @@
               </div>
             </div>
             <div class="quick-item" @click="router.push('/merchant/orders')">
-              <el-icon class="icon"><List /></el-icon>
-              <div class="text">
-                <div class="title">订单管理</div>
-                <div class="desc">接单、拒单、制作与完成</div>
-              </div>
-            </div>
-            <div class="quick-item" @click="router.push({ path: '/merchant/orders', query: { status: 'PENDING_ACCEPT' } })">
               <el-icon class="icon"><Bell /></el-icon>
               <div class="text">
-                <div class="title">待处理订单</div>
-                <div class="desc">{{ overview.pendingOrders }} 单待接单</div>
+                <div class="title">订单管理</div>
+                <div class="desc">{{ overview.pendingOrders }} 单待接单 · 接单、制作、完成</div>
               </div>
             </div>
             <div class="quick-item" @click="router.push('/merchant/profile')">

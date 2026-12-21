@@ -32,10 +32,8 @@ function markDegraded(error) {
 
 function isUnavailable(error) {
   if (!error) return true
-  if (error.isBusiness) {
-    // 后端把未实现接口的异常统一包成 code=500（HTTP 200），这种情况按不可用处理
-    return error.code === 500
-  }
+  // 业务错误（含 400/403/404/500 业务码）一律原样抛给调用方，绝不降级为假数据
+  if (error.isBusiness) return false
   if (!error.response) return true
   const status = error.response.status
   return status === 404 || status >= 500
@@ -52,6 +50,17 @@ export async function withFallback(fetcher, mockFetcher) {
     markDegraded(error)
     return mockFetcher()
   }
+}
+
+/**
+ * 严格模式：演示模式返回本地假数据；真实模式只请求后端并原样抛出错误。
+ * 用于写操作（审核、状态变更、提交申请等），避免后端不可用时伪装成功。
+ */
+export async function withStrict(fetcher, mockFetcher) {
+  if (isDemoMode()) {
+    return mockFetcher()
+  }
+  return fetcher()
 }
 
 function fail(message) {
@@ -93,6 +102,8 @@ const SHOPS = [
     logo: '',
     address: '一食堂 2 楼 201',
     businessStatus: 'OPEN',
+    adminControlStatus: 'NORMAL',
+    adminControlReason: null,
     deliveryEnabled: true,
     pickupEnabled: true,
     deliveryFee: 3.0
@@ -105,6 +116,8 @@ const SHOPS = [
     logo: '',
     address: '二食堂 1 楼 105',
     businessStatus: 'OPEN',
+    adminControlStatus: 'NORMAL',
+    adminControlReason: null,
     deliveryEnabled: true,
     pickupEnabled: false,
     deliveryFee: 4.0
@@ -117,6 +130,8 @@ const SHOPS = [
     logo: '',
     address: '三食堂 1 楼 012',
     businessStatus: 'OPEN',
+    adminControlStatus: 'NORMAL',
+    adminControlReason: null,
     deliveryEnabled: false,
     pickupEnabled: true,
     deliveryFee: 0
@@ -129,6 +144,8 @@ const SHOPS = [
     logo: '',
     address: '北门商业街 18 号',
     businessStatus: 'CLOSED',
+    adminControlStatus: 'NORMAL',
+    adminControlReason: null,
     deliveryEnabled: true,
     pickupEnabled: true,
     deliveryFee: 2.0
@@ -140,26 +157,43 @@ const SHOPS = [
  * 演示数据额外附带 categoryName；真实接口下用 1-3 的种子分类名兜底，其余显示“分类 N”。
  */
 const PRODUCTS = [
-  { id: 1, shopId: 1, categoryId: 1, categoryName: '主食', name: '蛋炒饭', description: '粒粒分明，鸡蛋香浓郁', image: '', price: 12.0, stock: 100, sales: 320, status: 1, spicyLevel: 0 },
-  { id: 2, shopId: 1, categoryId: 1, categoryName: '主食', name: '牛肉面', description: '大块牛肉，汤浓味美', image: '', price: 15.0, stock: 80, sales: 210, status: 1, spicyLevel: 1 },
-  { id: 3, shopId: 1, categoryId: 2, categoryName: '小炒', name: '青椒肉丝', description: '家常下饭小炒，微辣', image: '', price: 16.0, stock: 60, sales: 180, status: 1, spicyLevel: 1 },
-  { id: 4, shopId: 1, categoryId: 2, categoryName: '小炒', name: '番茄炒蛋', description: '酸甜可口，老少皆宜', image: '', price: 13.0, stock: 70, sales: 260, status: 1, spicyLevel: 0 },
-  { id: 5, shopId: 1, categoryId: 3, categoryName: '饮品', name: '柠檬水', description: '清爽解腻，现泡柠檬', image: '', price: 5.0, stock: 200, sales: 400, status: 1, spicyLevel: 0 },
-  { id: 6, shopId: 2, categoryId: 4, categoryName: '香锅', name: '微辣香锅', description: '荤素自选，微辣不燥', image: '', price: 22.0, stock: 40, sales: 150, status: 1, spicyLevel: 1 },
-  { id: 7, shopId: 2, categoryId: 4, categoryName: '香锅', name: '中辣香锅', description: '经典辣度，越吃越香', image: '', price: 24.0, stock: 40, sales: 190, status: 1, spicyLevel: 2 },
-  { id: 8, shopId: 2, categoryId: 4, categoryName: '香锅', name: '特辣香锅', description: '重辣挑战，谨慎下单', image: '', price: 26.0, stock: 30, sales: 90, status: 1, spicyLevel: 3 },
-  { id: 9, shopId: 2, categoryId: 5, categoryName: '小吃', name: '炸鸡排', description: '现炸酥脆，配香锅刚好', image: '', price: 9.0, stock: 60, sales: 330, status: 1, spicyLevel: 0 },
+  { id: 1, shopId: 1, categoryId: 1, categoryName: '主食', name: '蛋炒饭', description: '粒粒分明，鸡蛋香浓郁', image: '/images/products/staples/egg-fried-rice.webp', price: 12.0, stock: 100, sales: 320, status: 1, spicyLevel: 0, avgRating: 4.5, reviewCount: 128 },
+  { id: 2, shopId: 1, categoryId: 1, categoryName: '主食', name: '牛肉面', description: '大块牛肉，汤浓味美', image: '/images/products/noodles/beef-noodles.webp', price: 15.0, stock: 80, sales: 210, status: 1, spicyLevel: 1, avgRating: 4.6, reviewCount: 86 },
+  { id: 3, shopId: 1, categoryId: 2, categoryName: '小炒', name: '青椒肉丝', description: '家常下饭小炒，微辣', image: '/images/products/stir-fry/pepper-pork.webp', price: 16.0, stock: 60, sales: 180, status: 1, spicyLevel: 1, avgRating: 4.4, reviewCount: 54 },
+  { id: 4, shopId: 1, categoryId: 2, categoryName: '小炒', name: '番茄炒蛋', description: '酸甜可口，老少皆宜', image: '/images/products/stir-fry/tomato-eggs.webp', price: 13.0, stock: 70, sales: 260, status: 1, spicyLevel: 0, avgRating: 4.7, reviewCount: 96 },
+  { id: 5, shopId: 1, categoryId: 3, categoryName: '饮品', name: '柠檬水', description: '清爽解腻，现泡柠檬', image: '/images/products/drinks/lemon-water.webp', price: 5.0, stock: 200, sales: 400, status: 1, spicyLevel: 0, avgRating: 4.3, reviewCount: 42 },
+  { id: 6, shopId: 2, categoryId: 4, categoryName: '香锅', name: '微辣香锅', description: '荤素自选，微辣不燥', image: '/images/products/stir-fry/signature-spicy-hot-pot.webp', price: 22.0, stock: 40, sales: 150, status: 1, spicyLevel: 1, avgRating: 4.6, reviewCount: 73 },
+  { id: 7, shopId: 2, categoryId: 4, categoryName: '香锅', name: '中辣香锅', description: '经典辣度，越吃越香', image: '/images/products/stir-fry/signature-spicy-hot-pot.webp', price: 24.0, stock: 40, sales: 190, status: 1, spicyLevel: 2, avgRating: 4.5, reviewCount: 61 },
+  { id: 8, shopId: 2, categoryId: 4, categoryName: '香锅', name: '特辣香锅', description: '重辣挑战，谨慎下单', image: '/images/products/stir-fry/signature-spicy-hot-pot.webp', price: 26.0, stock: 30, sales: 90, status: 1, spicyLevel: 3, avgRating: 4.2, reviewCount: 28 },
+  { id: 9, shopId: 2, categoryId: 5, categoryName: '小吃', name: '炸鸡排', description: '现炸酥脆，配香锅刚好', image: '/images/products/snacks/chicken-cutlet.webp', price: 9.0, stock: 60, sales: 330, status: 1, spicyLevel: 0, avgRating: 4.8, reviewCount: 110 },
   { id: 10, shopId: 2, categoryId: 6, categoryName: '饮品', name: '冰可乐', description: '冰镇 500ml', image: '', price: 4.0, stock: 200, sales: 500, status: 1, spicyLevel: 0 },
-  { id: 11, shopId: 3, categoryId: 7, categoryName: '沙拉', name: '鸡胸肉沙拉', description: '高蛋白低脂肪，油醋汁', image: '', price: 18.0, stock: 30, sales: 120, status: 1, spicyLevel: 0 },
-  { id: 12, shopId: 3, categoryId: 7, categoryName: '沙拉', name: '牛油果沙拉', description: '牛油果配时蔬，饱腹感强', image: '', price: 21.0, stock: 20, sales: 80, status: 1, spicyLevel: 0 },
-  { id: 13, shopId: 3, categoryId: 8, categoryName: '三明治', name: '金枪鱼三明治', description: '全麦面包，现做现卖', image: '', price: 14.0, stock: 40, sales: 150, status: 1, spicyLevel: 0 },
-  { id: 14, shopId: 3, categoryId: 9, categoryName: '饮品', name: '燕麦拿铁', description: '燕麦奶低负担', image: '', price: 12.0, stock: 50, sales: 210, status: 1, spicyLevel: 0 },
-  { id: 15, shopId: 4, categoryId: 10, categoryName: '面食', name: '兰州拉面', description: '一清二白三红四绿', image: '', price: 10.0, stock: 100, sales: 600, status: 1, spicyLevel: 1 },
-  { id: 16, shopId: 4, categoryId: 10, categoryName: '面食', name: '凉拌面', description: '夏日限定，酸辣爽口', image: '', price: 12.0, stock: 60, sales: 240, status: 1, spicyLevel: 2 }
+  { id: 11, shopId: 3, categoryId: 7, categoryName: '沙拉', name: '鸡胸肉沙拉', description: '高蛋白低脂肪，油醋汁', image: '/images/products/light-meals/chicken-breast-salad.webp', price: 18.0, stock: 30, sales: 120, status: 1, spicyLevel: 0, avgRating: 4.4, reviewCount: 37 },
+  { id: 12, shopId: 3, categoryId: 7, categoryName: '沙拉', name: '牛油果沙拉', description: '牛油果配时蔬，饱腹感强', image: '/images/products/light-meals/avocado-quinoa-salad.webp', price: 21.0, stock: 20, sales: 80, status: 1, spicyLevel: 0, avgRating: 4.7, reviewCount: 22 },
+  { id: 13, shopId: 3, categoryId: 8, categoryName: '三明治', name: '金枪鱼三明治', description: '全麦面包，现做现卖', image: '', price: 14.0, stock: 40, sales: 150, status: 1, spicyLevel: 0, avgRating: 4.5, reviewCount: 45 },
+  { id: 14, shopId: 3, categoryId: 9, categoryName: '饮品', name: '燕麦拿铁', description: '燕麦奶低负担', image: '', price: 12.0, stock: 50, sales: 210, status: 1, spicyLevel: 0, avgRating: 4.6, reviewCount: 58 },
+  { id: 15, shopId: 4, categoryId: 10, categoryName: '面食', name: '兰州拉面', description: '一清二白三红四绿', image: '/images/products/noodles/beef-noodles.webp', price: 10.0, stock: 100, sales: 600, status: 1, spicyLevel: 1, avgRating: 4.8, reviewCount: 230 },
+  { id: 16, shopId: 4, categoryId: 10, categoryName: '面食', name: '凉拌面', description: '夏日限定，酸辣爽口', image: '', price: 12.0, stock: 60, sales: 240, status: 1, spicyLevel: 2, avgRating: 4.3, reviewCount: 31 }
 ]
 
 const findShop = (shopId) => SHOPS.find((shop) => shop.id === Number(shopId))
 const findProduct = (productId) => PRODUCTS.find((product) => product.id === Number(productId))
+
+function isShopVisibleMock(shop) {
+  return Boolean(shop) && shop.adminControlStatus !== 'FORCE_CLOSED'
+}
+
+function isShopOrderableMock(shop) {
+  return isShopVisibleMock(shop) && shop.businessStatus === 'OPEN'
+}
+
+function orderBlockReason(shop) {
+  if (!shop) return '店铺不存在'
+  if (shop.adminControlStatus === 'FORCE_CLOSED') {
+    return shop.adminControlReason ? `店铺已被管理员强制关闭：${shop.adminControlReason}` : '店铺已被管理员强制关闭，暂不可用'
+  }
+  if (shop.businessStatus !== 'OPEN') return '店铺已打烊，暂不接单'
+  return ''
+}
 
 function productWithShop(product) {
   const shop = findShop(product.shopId)
@@ -172,22 +206,25 @@ export function mockShopPage(params = {}) {
   const page = Math.max(1, Number(params.page) || 1)
   const size = Math.max(1, Number(params.size) || 10)
   const start = (page - 1) * size
+  const visible = SHOPS.filter(isShopVisibleMock)
   return {
-    records: clone(SHOPS.slice(start, start + size)),
-    total: SHOPS.length,
+    records: clone(visible.slice(start, start + size)),
+    total: visible.length,
     current: page,
     size,
-    pages: Math.ceil(SHOPS.length / size)
+    pages: Math.ceil(visible.length / size)
   }
 }
 
 export function mockShopDetail(shopId) {
   const shop = findShop(shopId)
-  if (!shop) throw fail('店铺不存在或已下线')
+  if (!shop || !isShopVisibleMock(shop)) throw fail('店铺不存在或已下线')
   return clone(shop)
 }
 
 export function mockShopProducts(shopId, params = {}) {
+  const shop = findShop(shopId)
+  if (!shop || !isShopVisibleMock(shop)) throw fail('店铺不存在或已下线')
   const categoryId = params.categoryId ? Number(params.categoryId) : null
   return PRODUCTS
     .filter((product) => product.shopId === Number(shopId) && product.status === 1)
@@ -198,6 +235,8 @@ export function mockShopProducts(shopId, params = {}) {
 export function mockProductDetail(productId) {
   const product = findProduct(productId)
   if (!product || product.status !== 1) throw fail('菜品不存在或已下架')
+  const shop = findShop(product.shopId)
+  if (!shop || !isShopVisibleMock(shop)) throw fail('菜品不存在或已下架')
   return clone(productWithShop(product))
 }
 
@@ -214,7 +253,7 @@ function pickRecommendations(message) {
 
   const base = PRODUCTS
     .filter((product) => product.status === 1 && product.stock > 0)
-    .filter((product) => findShop(product.shopId)?.businessStatus === 'OPEN')
+    .filter((product) => isShopOrderableMock(findShop(product.shopId)))
 
   let list = base
   if (budget > 0) list = list.filter((product) => Number(product.price) <= budget)
@@ -346,7 +385,8 @@ export function mockAddCartItem(payload = {}) {
   const product = findProduct(productId)
   if (!product || product.status !== 1) throw fail('菜品不存在或已下架')
   const shop = findShop(product.shopId)
-  if (!shop || shop.businessStatus !== 'OPEN') throw fail('店铺休息中，暂不接单')
+  const blockReason = orderBlockReason(shop)
+  if (blockReason) throw fail(blockReason)
 
   const carts = readCarts()
   let entry = carts.find((cart) => cart.shopId === product.shopId)
@@ -428,9 +468,11 @@ function ensureOrderSeed() {
       payStatus: 'PAID',
       createTime: created,
       payTime: paid,
+      confirmTime: null,
+      reviewed: false,
       items: [
-        { id: 1, orderId: 1, productId: 1, productName: '蛋炒饭', productImage: '', spicyLevel: 0, price: 12.0, quantity: 1, subtotal: 12.0 },
-        { id: 2, orderId: 1, productId: 5, productName: '柠檬水', productImage: '', spicyLevel: 0, price: 5.0, quantity: 1, subtotal: 5.0 }
+        { id: 1, orderId: 1, productId: 1, productName: '蛋炒饭', productImage: '/images/products/staples/egg-fried-rice.webp', spicyLevel: 0, price: 12.0, quantity: 1, subtotal: 12.0 },
+        { id: 2, orderId: 1, productId: 5, productName: '柠檬水', productImage: '/images/products/drinks/lemon-water.webp', spicyLevel: 0, price: 5.0, quantity: 1, subtotal: 5.0 }
       ]
     }
   ])
@@ -482,7 +524,8 @@ export function mockCreateOrder(payload = {}) {
   const deliveryType = payload.deliveryType
   const shop = findShop(shopId)
   if (!shop) throw fail('店铺不存在')
-  if (shop.businessStatus !== 'OPEN') throw fail('店铺当前休息中，暂不接单')
+  const blockReason = orderBlockReason(shop)
+  if (blockReason) throw fail(blockReason)
   if (deliveryType !== 'DELIVERY' && deliveryType !== 'PICKUP') throw fail('请选择配送方式')
   if (deliveryType === 'DELIVERY' && !shop.deliveryEnabled) throw fail('该店铺不支持商家配送')
   if (deliveryType === 'PICKUP' && !shop.pickupEnabled) throw fail('该店铺不支持到店自取')
@@ -582,6 +625,41 @@ export function mockPayOrder(orderId) {
   order.orderStatus = 'PENDING_ACCEPT'
   order.payStatus = 'PAID'
   order.payTime = nowIso()
+  writeOrders(orders)
+  return clone(order)
+}
+
+/** 确认订单完成：仅已完成订单可确认，幂等 */
+export function mockConfirmOrder(orderId) {
+  const { orders, order } = findOrderOrFail(orderId)
+  if (order.orderStatus !== 'COMPLETED') throw fail('仅已完成的订单可以确认完成')
+  if (!order.confirmTime) {
+    order.confirmTime = nowIso()
+    writeOrders(orders)
+  }
+  return clone(order)
+}
+
+/** 提交评价：按菜品逐项评分，每单一次（演示模式仅记录评价状态与摘要） */
+export function mockReviewOrder(orderId, payload = {}) {
+  const { orders, order } = findOrderOrFail(orderId)
+  if (order.orderStatus !== 'COMPLETED') throw fail('仅已完成的订单可以评价')
+  if (order.reviewed) throw fail('该订单已评价，不能重复评价')
+  const items = Array.isArray(payload.items) ? payload.items : []
+  if (!items.length) throw fail('请至少对一个菜品评分')
+  const ownedProductIds = new Set((order.items || []).map((item) => Number(item.productId)))
+  const ratings = []
+  for (const item of items) {
+    if (!ownedProductIds.has(Number(item.productId))) throw fail('评价的菜品不属于该订单')
+    const rating = Number(item.rating)
+    if (!(rating >= 1 && rating <= 5)) throw fail('评分需在 1-5 之间')
+    ratings.push({ productId: Number(item.productId), rating })
+  }
+  const content = String(payload.content || '').trim()
+  if (content.length > 500) throw fail('评价内容最多 500 字')
+  order.reviewed = true
+  order.reviewItems = ratings
+  order.reviewContent = content || null
   writeOrders(orders)
   return clone(order)
 }

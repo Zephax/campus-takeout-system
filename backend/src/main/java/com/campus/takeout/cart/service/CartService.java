@@ -15,6 +15,7 @@ import com.campus.takeout.product.entity.Product;
 import com.campus.takeout.product.mapper.ProductMapper;
 import com.campus.takeout.shop.entity.Shop;
 import com.campus.takeout.shop.mapper.ShopMapper;
+import com.campus.takeout.shop.service.ShopAccessService;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,13 +39,16 @@ public class CartService {
     private final CartItemMapper cartItemMapper;
     private final ProductMapper productMapper;
     private final ShopMapper shopMapper;
+    private final ShopAccessService shopAccessService;
 
     public CartService(CartMapper cartMapper, CartItemMapper cartItemMapper,
-                       ProductMapper productMapper, ShopMapper shopMapper) {
+                       ProductMapper productMapper, ShopMapper shopMapper,
+                       ShopAccessService shopAccessService) {
         this.cartMapper = cartMapper;
         this.cartItemMapper = cartItemMapper;
         this.productMapper = productMapper;
         this.shopMapper = shopMapper;
+        this.shopAccessService = shopAccessService;
     }
 
     /**
@@ -71,6 +75,9 @@ public class CartService {
                 || !Integer.valueOf(Product.STATUS_ON_SHELF).equals(product.getStatus())) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "菜品不存在或已下架");
         }
+        // 加购时同步校验店铺当前允许接单，避免打烊/强制关闭店铺继续接新购物车
+        Shop shop = shopMapper.selectById(product.getShopId());
+        shopAccessService.requireOrderable(shop);
 
         Cart cart = getOrCreateCart(userId, product.getShopId());
         CartItem item = cartItemMapper.selectOne(new LambdaQueryWrapper<CartItem>()

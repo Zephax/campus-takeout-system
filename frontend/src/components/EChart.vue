@@ -69,7 +69,7 @@ function syncLoading() {
   if (props.loading) {
     chart.value.showLoading('default', {
       text: '加载中...',
-      color: '#409eff',
+      color: '#f97316',
       maskColor: 'rgba(255, 255, 255, 0.6)'
     })
   } else {
@@ -135,10 +135,10 @@ defineExpose({
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #c0c4cc;
+  color: #a89a8c;
   font-size: 13px;
-  background: #fafafa;
-  border: 1px dashed #dcdfe6;
+  background: #fffbf6;
+  border: 1px dashed #ecdfd0;
   border-radius: 8px;
 }
 </style>

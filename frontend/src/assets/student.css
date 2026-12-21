@@ -1,0 +1,175 @@
+/* ============================================================
+   福享送 · 学生端 UI 2.0 设计系统（作用域：.student-app）
+   ------------------------------------------------------------
+   任务书《学生端 UI 2.0 改造设计与开发任务书》2.2 品牌配色。
+   仅作用于学生端容器内部，不修改全局 base.css 令牌，避免影响
+   登录页、商家端与管理端。
+   ============================================================ */
+
+.student-app {
+  /* —— 品牌色板（与学生端 UI 2.0 兼容，向统一暖色色板对齐） —— */
+  --s-primary: #ffb547; /* 蜂蜜金：标签 / 强调 */
+  --s-primary-deep: #f0a01a;
+  --s-orange: #f97316; /* 品牌暖橙：主操作 / 加购 */
+  --s-gold: #ffb547; /* 蜂蜜金 */
+  --s-price: #e85d3f; /* 番茄红：菜品价格 */
+  --s-cream: #fff8ef; /* 奶油白 */
+  --s-caramel: #8a5636; /* 焦糖棕 */
+  --s-brown: #713b20;
+  --s-bg-page: #faf7f3;
+  --s-bg-cream: var(--s-cream);
+  --s-bg-card: #ffffff;
+  --s-text-primary: #333333;
+  --s-text-secondary: #888888;
+  --s-text-muted: #aaaaaa;
+  --s-border: #f0eae0;
+  --s-shadow-card: 0 4px 16px rgba(113, 59, 32, 0.06);
+  --s-shadow-hover: 0 10px 24px rgba(113, 59, 32, 0.12);
+  --s-radius-sm: 8px;
+  --s-radius-md: 12px;
+  --s-radius-lg: 16px;
+
+  /* —— 兼容学生端旧页面引用的既有令牌（仅本容器内覆盖） —— */
+  --brand-primary: var(--s-orange);
+  --brand-primary-strong: #ea580c;
+  --brand-yellow: var(--s-gold);
+  --brand-price: var(--s-price);
+  --brand-blue: var(--s-orange);
+  --grad-brand: linear-gradient(135deg, #ffcf7a 0%, #ffb547 55%, #f97316 100%);
+  --grad-brand-btn: linear-gradient(135deg, #fb923c 0%, #f97316 100%);
+  --grad-blue-violet: var(--grad-brand-btn);
+  --grad-cyan-blue: var(--grad-brand);
+  --content-bg: var(--s-bg-page);
+  --card-bg: var(--s-bg-card);
+  --border-color: var(--s-border);
+  --text-primary: var(--s-text-primary);
+  --text-regular: #555555;
+  --text-secondary: var(--s-text-secondary);
+  --shadow-card: var(--s-shadow-card);
+  --shadow-card-hover: var(--s-shadow-hover);
+  --glow-primary: 0 6px 18px rgba(249, 115, 22, 0.32);
+
+  /* —— Element Plus 主色在学生端容器内局部覆盖（品牌暖橙） —— */
+  --el-color-primary: #f97316;
+  --el-color-primary-light-3: #fb923c;
+  --el-color-primary-light-5: #fdba74;
+  --el-color-primary-light-7: #fed7aa;
+  --el-color-primary-light-8: #ffedd5;
+  --el-color-primary-light-9: #fff7ed;
+  --el-color-primary-dark-2: #ea580c;
+  --el-text-color-primary: #333333;
+  --el-text-color-regular: #555555;
+  --el-text-color-secondary: #888888;
+  --el-border-color-lighter: #f0eae0;
+  --el-border-radius-base: 8px;
+  --el-card-border-radius: 12px;
+
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--s-bg-page);
+  color: var(--s-text-primary);
+}
+
+/* —— 学生端页面容器：统一最大宽度与间距 —— */
+.student-app .s-page {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 24px 56px;
+  box-sizing: border-box;
+}
+
+.student-app .s-card {
+  background: var(--s-bg-card);
+  border: 1px solid var(--s-border);
+  border-radius: var(--s-radius-lg);
+  box-shadow: var(--s-shadow-card);
+}
+
+.student-app .s-page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.student-app .s-page-head h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--s-text-primary);
+  letter-spacing: 0.5px;
+}
+.student-app .s-page-head .s-sub {
+  margin: 6px 0 0;
+  color: var(--s-text-secondary);
+  font-size: 13px;
+}
+
+/* —— 主按钮：品牌暖橙渐变 + 深棕文字（保证橙底对比度） —— */
+.student-app .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled) {
+  background: var(--grad-brand-btn);
+  border-color: transparent;
+  color: #5a2d12;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.24);
+}
+.student-app .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled):hover {
+  background: var(--grad-brand-btn);
+  filter: brightness(1.05);
+  box-shadow: 0 6px 18px rgba(249, 115, 22, 0.34);
+}
+
+/* —— 输入框聚焦：品牌色光圈 —— */
+.student-app .el-input__wrapper.is-focus,
+.student-app .el-textarea__inner:focus,
+.student-app .el-select__wrapper.is-focused {
+  box-shadow:
+    0 0 0 1px var(--s-primary) inset,
+    0 0 0 3px rgba(255, 181, 46, 0.22) !important;
+}
+
+/* —— 卡片、标签、对话框统一圆角 —— */
+.student-app .el-card {
+  border-radius: var(--s-radius-lg);
+  border: 1px solid var(--s-border);
+  box-shadow: var(--s-shadow-card);
+}
+.student-app .el-dialog {
+  border-radius: var(--s-radius-lg);
+}
+.student-app .el-tag {
+  border-radius: 6px;
+}
+
+/* —— 表格：暖色表头与悬浮行 —— */
+.student-app .el-table {
+  --el-table-header-bg-color: var(--s-cream);
+  --el-table-row-hover-bg-color: #fffaf2;
+  --el-table-border-color: #f4efe6;
+}
+
+/* —— 骨架屏 —— */
+.student-app .s-skeleton {
+  padding: 20px;
+  background: var(--s-bg-card);
+  border-radius: var(--s-radius-lg);
+  border: 1px solid var(--s-border);
+}
+
+/* —— 页面底部存在吸底结算条时，AI 悬浮入口上移避让，避免遮挡“去结算”按钮 —— */
+.student-app:has(.cart-bar) .s-ai-float,
+.student-app:has(.bottom-bar) .s-ai-float {
+  bottom: 108px;
+}
+
+/* —— 路由切换过渡沿用全局 fade-slide —— */
+@media (max-width: 768px) {
+  .student-app .s-page {
+    padding: 16px 14px calc(84px + env(safe-area-inset-bottom));
+  }
+  .student-app .s-page-head h2 {
+    font-size: 21px;
+  }
+}

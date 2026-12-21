@@ -21,11 +21,19 @@ public class AdminOperationLog {
     public static final String ACTION_AUDIT_MERCHANT = "AUDIT_MERCHANT";
     /** 动作：营业状态控制 */
     public static final String ACTION_SHOP_STATUS = "SHOP_STATUS";
+    /** 动作：管理员强制关闭 / 解除强制关闭 */
+    public static final String ACTION_SHOP_CONTROL = "SHOP_CONTROL";
+    /** 动作：店铺资料修改审核 */
+    public static final String ACTION_AUDIT_SHOP_CHANGE = "AUDIT_SHOP_CHANGE";
 
     /** 对象类型：用户 */
     public static final String TARGET_USER = "USER";
     /** 对象类型：商家 */
     public static final String TARGET_MERCHANT = "MERCHANT";
+    /** 对象类型：店铺 */
+    public static final String TARGET_SHOP = "SHOP";
+    /** 对象类型：店铺资料修改申请 */
+    public static final String TARGET_SHOP_CHANGE = "SHOP_CHANGE";
 
     @TableId(type = IdType.AUTO)
     private Long id;

@@ -1,98 +1,39 @@
 <template>
-  <div class="auth-page">
-    <span class="glow glow-a"></span>
-    <span class="glow glow-b"></span>
+  <div class="auth-theme auth-page">
+    <AuthBrand slogan="校园美食，即刻送达" />
 
-    <section class="poster-panel">
-      <div class="poster-inner">
-        <div class="brand-top">
-          <div class="logo">{{ SITE_NAME.slice(0, 1) }}</div>
-          <div class="brand-text">
-            <h2>{{ SITE_NAME }}</h2>
-            <p class="brand-en">{{ SITE_EN }}</p>
-          </div>
+    <section class="form-panel" aria-label="登录">
+      <div class="auth-card">
+        <div class="mobile-brand" aria-hidden="true">
+          <img class="mobile-logo" :src="logoImg" alt="" />
+          <span class="mobile-brand-name">{{ SITE_NAME }}</span>
         </div>
 
-        <div class="hero-stage">
-          <div class="hero-halo"></div>
-          <div class="hero-ring"></div>
+        <header class="card-head">
+          <p class="card-eyebrow">
+            <span class="eyebrow-rule" aria-hidden="true"></span>
+            WELCOME BACK
+          </p>
+          <h1>欢迎回来</h1>
+          <p class="card-sub">登录福享送，开启校园美食时光</p>
+        </header>
 
-          <img
-            v-show="!heroFailed"
-            class="hero-food"
-            :src="heroFood"
-            alt="美食主视觉"
-            @error="heroFailed = true"
-          />
-          <div v-if="heroFailed" class="hero-fallback">
-            <span>🍜</span>
-          </div>
-
-          <!-- 漂浮外卖元素：外层缓慢浮动，内层 hover 放大 -->
-          <div class="float-item rating-item">
-            <div class="bubble">
-              <span class="star">★</span>
-              <div class="bubble-text">
-                <div class="bubble-main">4.8 分</div>
-                <div class="bubble-sub">月售 2000+</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="float-item coupon-item">
-            <div class="bubble coupon">满 20 减 5</div>
-          </div>
-
-          <div class="float-item rider-item">
-            <div class="bubble rider">
-              <el-icon><Bicycle /></el-icon>
-              <span>30 分钟送达</span>
-            </div>
-          </div>
-
-          <div class="float-item order-item">
-            <div class="bubble order">
-              <img class="order-thumb" :src="dishRice" alt="" />
-              <div class="bubble-text">
-                <div class="bubble-main">订单已送达</div>
-                <div class="bubble-sub">骑手已完成配送</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="float-item drink-item">
-            <div class="bubble drink">
-              <img class="drink-thumb" :src="dishDrink" alt="" />
-            </div>
-          </div>
-        </div>
-
-        <div class="poster-foot">
-          <h1 class="slogan">校园点餐 · <span class="hl">一端搞定</span></h1>
-          <p class="slogan-sub">学生点餐 · 商家入驻 · 平台管理，三端协同的校园外卖系统</p>
-          <div class="foot-row">
-            <div class="features">
-              <span class="chip">三端协同</span>
-              <span class="chip">演示模式免后端</span>
-              <span class="chip">AI 点餐助手</span>
-            </div>
-            <span class="foot-tip">今日已服务 1,286 位同学</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="form-panel">
-      <el-card class="auth-card" shadow="never">
-        <span class="card-badge">欢迎回来</span>
-        <div class="card-head">
-          <h3>今天想吃点什么？</h3>
-          <p>{{ SITE_TITLE }} · 登录后开始点餐</p>
-        </div>
-
-        <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="handleLogin">
+        <el-form
+          ref="formRef"
+          :model="form"
+          :rules="rules"
+          label-position="top"
+          class="auth-form"
+          @submit.prevent="handleLogin"
+        >
           <el-form-item label="用户名" prop="username">
-            <el-input v-model="form.username" placeholder="请输入用户名" :prefix-icon="User" size="large" />
+            <el-input
+              v-model="form.username"
+              placeholder="请输入用户名"
+              :prefix-icon="User"
+              size="large"
+              autocomplete="username"
+            />
           </el-form-item>
           <el-form-item label="密码" prop="password">
             <el-input
@@ -102,36 +43,70 @@
               placeholder="请输入密码"
               :prefix-icon="Lock"
               size="large"
+              autocomplete="current-password"
               @keyup.enter="handleLogin"
             />
           </el-form-item>
-          <!-- 演示账号快捷填充：点击仅填入用户名/密码，不发起登录请求 -->
-          <div class="demo-accounts">
-            <span class="demo-label">演示账号</span>
-            <div class="demo-chips">
-              <el-button size="small" round class="demo-fill" @click="fillAccount('student1')">
-                学生 student1
-              </el-button>
-              <el-button size="small" round class="demo-fill" @click="fillAccount('merchant1')">
-                商家 merchant1
-              </el-button>
-              <el-button size="small" round class="demo-fill" @click="fillAccount('admin')">
-                管理员 admin
-              </el-button>
-            </div>
-          </div>
-
-          <el-button type="primary" class="btn login-btn" size="large" :loading="loading" @click="handleLogin">
-            登录
-          </el-button>
-          <el-button class="btn demo-btn" size="large" :disabled="loading" @click="handleDemo">
-            使用演示数据进入（无需后端）
+          <el-button
+            type="primary"
+            class="auth-submit login-btn"
+            size="large"
+            :loading="loading"
+            :aria-busy="loading"
+            @click="handleLogin"
+          >
+            {{ loading ? '登录中…' : '登录' }}
           </el-button>
         </el-form>
 
-        <p class="tip">演示模式使用浏览器本地假数据，可完整体验点餐、下单与模拟支付</p>
-        <p class="tip">还没有账号？<router-link class="link" to="/register">立即注册</router-link></p>
-      </el-card>
+        <p class="link-line">还没有账号？<router-link class="link" to="/register">立即注册</router-link></p>
+
+        <!-- 辅助演示区：体验演示账号（填充表单）与项目演示入口（本地 Mock）保持独立 -->
+        <div class="demo-zone">
+          <p class="demo-label">体验与演示</p>
+          <div class="demo-actions">
+            <button
+              type="button"
+              class="demo-toggle"
+              :aria-expanded="showDemo"
+              aria-controls="demo-accounts"
+              @click="showDemo = !showDemo"
+            >
+              <span>体验演示账号</span>
+              <el-icon class="demo-chevron" :class="{ 'is-open': showDemo }" aria-hidden="true">
+                <ArrowDown />
+              </el-icon>
+            </button>
+            <button type="button" class="demo-entry" :disabled="loading" @click="handleDemo">
+              <span>项目演示入口</span>
+              <el-icon aria-hidden="true"><ArrowRight /></el-icon>
+            </button>
+          </div>
+
+          <transition name="demo-fade">
+            <div v-show="showDemo" id="demo-accounts" class="demo-body">
+              <p class="demo-hint">点击填入账号密码，仍需点击「登录」完成真实认证</p>
+              <div class="demo-chips">
+                <button
+                  v-for="account in demoAccounts"
+                  :key="account.username"
+                  type="button"
+                  class="demo-chip"
+                  :aria-label="`填入${account.role}演示账号 ${account.username}`"
+                  @click="fillAccount(account.username)"
+                >
+                  <span class="demo-role">{{ account.role }}</span>
+                  <span class="demo-user">{{ account.username }}</span>
+                </button>
+              </div>
+            </div>
+          </transition>
+
+          <p class="demo-note">演示账号仅填充表单，需点击「登录」完成认证；项目演示入口使用本地模拟数据，无需连接后端。</p>
+        </div>
+
+        <p class="card-foot">© 2026 {{ SITE_NAME }} · 校园外卖点餐系统</p>
+      </div>
     </section>
   </div>
 </template>
@@ -140,14 +115,14 @@
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Bicycle, Lock, User } from '@element-plus/icons-vue'
+import { ArrowDown, ArrowRight, Lock, User } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import { login } from '@/api/auth'
 import { setDemoMode } from '@/utils/demo'
-import { SITE_EN, SITE_NAME, SITE_TITLE } from '@/utils/constants'
-import heroFood from '@/assets/login/hero-food.jpg'
-import dishRice from '@/assets/login/dish-rice.jpg'
-import dishDrink from '@/assets/login/dish-drink.jpg'
+import { SITE_NAME } from '@/utils/constants'
+import AuthBrand from '@/components/common/AuthBrand.vue'
+import logoImg from '@/assets/logo.png'
+import '@/assets/auth.css'
 
 const router = useRouter()
 const route = useRoute()
@@ -155,12 +130,18 @@ const userStore = useUserStore()
 
 const formRef = ref(null)
 const loading = ref(false)
-const heroFailed = ref(false)
-const form = reactive({ username: 'student1', password: '123456' })
+const showDemo = ref(false)
+const form = reactive({ username: '', password: '' })
 const rules = {
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
 }
+
+const demoAccounts = [
+  { role: '学生', username: 'student1' },
+  { role: '商家', username: 'merchant1' },
+  { role: '管理员', username: 'admin' }
+]
 
 const redirect = () => route.query.redirect || userStore.homePath
 
@@ -168,6 +149,7 @@ const redirect = () => route.query.redirect || userStore.homePath
 function fillAccount(username) {
   form.username = username
   form.password = '123456'
+  formRef.value?.clearValidate(['username', 'password'])
 }
 
 async function handleLogin() {
@@ -198,544 +180,143 @@ function handleDemo() {
   setDemoMode(true)
   userStore.setToken('demo-token')
   userStore.setUserInfo({ id: 0, username: 'demo', nickname: '演示同学', role: 'STUDENT' })
-  ElMessage.success('已进入演示模式')
+  ElMessage.success('已进入本地演示模式，页面数据为本地模拟数据')
   router.push(redirect())
 }
 </script>
 
 <style scoped>
-/* —— 整页：暖色渐变 + 淡网格 + 暖光斑 —— */
-.auth-page {
-  position: relative;
-  height: 100%;
-  display: flex;
-  overflow: hidden;
-  background: linear-gradient(135deg, #fff6e5 0%, #ffe2b8 50%, #ffd08a 100%);
+/* —— 辅助演示区：低权重、不抢主表单焦点 —— */
+.demo-zone {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--a-line);
 }
-.auth-page::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 138, 0, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 138, 0, 0.05) 1px, transparent 1px);
-  background-size: 44px 44px;
-  pointer-events: none;
-}
-.auth-page::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background: radial-gradient(ellipse at center, transparent 55%, rgba(190, 105, 15, 0.12) 100%);
-  pointer-events: none;
-}
-.glow {
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-}
-.glow-a {
-  width: 430px;
-  height: 430px;
-  right: -130px;
-  top: -150px;
-  background: radial-gradient(circle, rgba(255, 195, 0, 0.3), transparent 70%);
-}
-.glow-b {
-  width: 380px;
-  height: 380px;
-  left: 28%;
-  bottom: -150px;
-  background: radial-gradient(circle, rgba(255, 122, 0, 0.22), transparent 70%);
-}
-
-/* —— 左侧美食海报主视觉区 —— */
-.poster-panel {
-  position: relative;
-  z-index: 1;
-  flex: 0 0 57%;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-}
-.poster-inner {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 100%;
-  padding: 34px 44px 28px;
-}
-.brand-top {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-shrink: 0;
-}
-.logo {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--grad-brand);
-  color: #fff;
-  font-size: 21px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 6px 16px rgba(255, 138, 0, 0.35);
-}
-.brand-text h2 {
-  margin: 0;
-  font-size: 19px;
-  letter-spacing: 1px;
-  color: #4a2c0f;
-}
-.brand-en {
-  margin: 3px 0 0;
-  font-size: 10px;
-  letter-spacing: 3px;
-  font-family: var(--font-mono);
-  color: #b07a3c;
-}
-
-/* —— 主视觉舞台：圆形大图 + 光晕 + 漂浮气泡 —— */
-.hero-stage {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 8px 0;
-}
-.hero-halo {
-  position: absolute;
-  width: min(82%, 580px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgba(255, 255, 255, 0.8) 0%,
-    rgba(255, 233, 190, 0.55) 45%,
-    transparent 72%
-  );
-  filter: blur(2px);
-  pointer-events: none;
-}
-.hero-ring {
-  position: absolute;
-  width: min(80%, 560px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1.5px dashed rgba(255, 255, 255, 0.7);
-  animation: spin 40s linear infinite;
-  pointer-events: none;
-}
-.hero-ring::before {
-  content: '';
-  position: absolute;
-  top: -4px;
-  left: 50%;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--brand-cyan);
-  box-shadow: 0 0 10px var(--brand-cyan);
-}
-.hero-food {
-  position: relative;
-  width: min(72%, 500px);
-  aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: 50%;
-  border: 8px solid rgba(255, 255, 255, 0.88);
-  box-shadow:
-    0 30px 60px rgba(180, 100, 10, 0.28),
-    0 8px 24px rgba(255, 122, 0, 0.18);
-  animation: floatY 7s ease-in-out infinite;
-}
-.hero-fallback {
-  position: relative;
-  width: min(72%, 500px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 8px solid rgba(255, 255, 255, 0.88);
-  background: radial-gradient(circle at 35% 30%, #ffd98a, #ff9a2e 60%, #ff7a00);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 110px;
-  box-shadow: 0 30px 60px rgba(180, 100, 10, 0.28);
-  animation: floatY 7s ease-in-out infinite;
-}
-
-/* —— 漂浮气泡（外层动画 / 内层 hover 放大） —— */
-.float-item {
-  position: absolute;
-  z-index: 2;
-}
-.float-item > .bubble {
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-}
-.float-item:hover > .bubble {
-  transform: scale(1.07);
-}
-.bubble {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 13px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 14px 30px rgba(120, 60, 5, 0.22);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-}
-.bubble-text {
-  line-height: 1.25;
-}
-.bubble-main {
-  font-size: 13px;
-  font-weight: 700;
-  color: #3d2a12;
-}
-.bubble-sub {
+.demo-label {
+  margin: 0 0 8px;
   font-size: 11px;
-  color: #a08050;
-}
-.star {
-  color: #ffb020;
-  font-size: 15px;
-}
-.rating-item {
-  top: 8%;
-  right: 10%;
-  animation: floatSoft 6.4s ease-in-out infinite;
-  --tilt: 3deg;
-}
-.rating-item .bubble {
-  padding: 11px 15px;
-  gap: 9px;
-}
-.rating-item .bubble-main {
-  font-size: 14px;
-}
-.rating-item .bubble-sub {
-  font-size: 12px;
-}
-.rating-item .star {
-  font-size: 17px;
-}
-.coupon-item {
-  top: 20%;
-  left: 8%;
-  animation: floatSoft 7.2s ease-in-out -2.2s infinite;
-  --tilt: -5deg;
-}
-.bubble.coupon {
-  background: linear-gradient(135deg, #ff8a00, #ff5a1f);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  padding: 8px 14px;
-  border: none;
-  border-radius: 10px;
-  box-shadow: 0 10px 22px rgba(255, 100, 20, 0.35);
-}
-.rider-item {
-  bottom: 32%;
-  right: 8%;
-  animation: floatSoft 7.8s ease-in-out -3.4s infinite;
-  --tilt: 2deg;
-}
-.bubble.rider {
-  font-size: 12px;
   font-weight: 600;
-  color: #6b4a20;
-  gap: 6px;
+  letter-spacing: 1.6px;
+  color: var(--a-text-3);
 }
-.bubble.rider .el-icon {
-  color: var(--brand-primary);
-  font-size: 16px;
-}
-.order-item {
-  bottom: 6%;
-  left: 10%;
-  animation: floatSoft 6.8s ease-in-out -1.2s infinite;
-  --tilt: -2deg;
-}
-.order-item .order-thumb {
-  width: 46px;
-  height: 46px;
-}
-.order-item .bubble-main {
-  font-size: 14px;
-}
-.order-thumb {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  object-fit: cover;
-  box-shadow: 0 2px 8px rgba(160, 90, 10, 0.2);
-}
-.drink-item {
-  bottom: 8%;
-  right: 12%;
-  animation: floatSoft 8s ease-in-out -4s infinite;
-  --tilt: 0deg;
-}
-.bubble.drink {
-  padding: 5px;
-  border-radius: 50%;
-}
-.drink-thumb {
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  object-fit: cover;
-  display: block;
-}
-
-/* —— 海报底部品牌文案 —— */
-.poster-foot {
-  flex-shrink: 0;
-  padding-bottom: 4px;
-}
-.slogan {
-  position: relative;
-  isolation: isolate;
-  margin: 0;
-  font-size: 34px;
-  font-weight: 800;
-  letter-spacing: 1px;
-  color: #4a2c0f;
-}
-.hl {
-  position: relative;
-  display: inline-block;
-}
-.hl::after {
-  content: '';
-  position: absolute;
-  left: -3px;
-  right: -3px;
-  bottom: 4px;
-  height: 10px;
-  border-radius: 5px;
-  background: linear-gradient(90deg, rgba(255, 150, 40, 0.55), rgba(255, 200, 60, 0.4));
-  transform: skewX(-10deg);
-  z-index: -1;
-}
-.slogan-sub {
-  margin: 8px 0 0;
-  font-size: 13px;
-  color: #8a6234;
-}
-.foot-row {
+.demo-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-top: 14px;
-}
-.features {
-  display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 4px 16px;
 }
-.foot-tip {
-  flex-shrink: 0;
-  font-size: 12px;
-  color: #a0764c;
-  font-family: var(--font-mono);
-  letter-spacing: 0.5px;
-}
-.chip {
-  padding: 5px 13px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.65);
-  border: 1px solid rgba(255, 160, 60, 0.45);
-  color: #b35600;
-  font-size: 12px;
-  font-weight: 600;
-  backdrop-filter: blur(4px);
-}
-
-/* —— 右侧悬浮白色登录卡 —— */
-.form-panel {
-  position: relative;
-  z-index: 1;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px 40px 32px 16px;
-  overflow-y: auto;
-}
-.auth-card {
-  position: relative;
-  width: 420px;
-  max-width: 100%;
-  border-radius: 20px;
-  border: 1px solid transparent;
-  background:
-    linear-gradient(#fff, #fff) padding-box,
-    linear-gradient(135deg, rgba(255, 190, 40, 0.85), rgba(255, 122, 0, 0.3) 45%, rgba(255, 190, 40, 0.25))
-      border-box;
-  box-shadow:
-    0 28px 64px rgba(160, 90, 10, 0.22),
-    0 4px 14px rgba(160, 90, 10, 0.08);
-  transition: box-shadow 0.25s ease;
-  animation: cardIn 0.5s ease both;
-}
-.auth-card :deep(.el-card__body) {
-  padding: 30px 32px 24px;
-}
-.card-badge {
+.demo-toggle,
+.demo-entry {
   display: inline-flex;
   align-items: center;
-  padding: 3px 11px;
-  border-radius: 999px;
-  background: #fff2e5;
-  color: var(--brand-primary-strong);
-  font-size: 12px;
-  font-weight: 600;
-  margin-bottom: 12px;
-}
-.card-head {
-  margin-bottom: 18px;
-}
-.card-head h3 {
-  margin: 0 0 6px;
-  font-size: 22px;
-  color: var(--text-primary);
-}
-.card-head p {
-  margin: 0;
-  color: var(--text-secondary);
+  gap: 5px;
+  padding: 4px 2px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  font-family: inherit;
   font-size: 13px;
+  color: var(--a-text-3);
+  cursor: pointer;
+  transition: color 0.2s ease, opacity 0.2s ease;
 }
-/* 输入框聚焦：橙色光圈 */
-.auth-card :deep(.el-input__wrapper.is-focus) {
-  box-shadow:
-    0 0 0 1px var(--brand-primary) inset,
-    0 0 0 3px rgba(255, 122, 0, 0.18) !important;
+.demo-toggle:hover,
+.demo-entry:hover:not(:disabled) {
+  color: var(--a-deep);
 }
-/* 演示账号快填 */
-.demo-accounts {
-  margin: 2px 0 16px;
-}
-.demo-label {
-  display: block;
-  margin-bottom: 8px;
+.demo-chevron {
   font-size: 12px;
-  color: var(--text-secondary);
+  transition: transform 0.22s ease;
+}
+.demo-chevron.is-open {
+  transform: rotate(180deg);
+}
+.demo-entry {
+  font-weight: 600;
+  color: var(--a-deep);
+}
+.demo-entry .el-icon {
+  font-size: 12px;
+  transition: transform 0.2s ease;
+}
+.demo-entry:hover:not(:disabled) .el-icon {
+  transform: translateX(3px);
+}
+.demo-entry:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.demo-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--a-text-3);
+}
+
+/* —— 折叠的演示账号 —— */
+.demo-body {
+  margin-top: 12px;
+}
+.demo-hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--a-text-3);
 }
 .demo-chips {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
-.demo-fill {
-  height: 28px;
-  padding: 0 13px;
-  margin: 0;
-  font-size: 12px;
-  border-color: #ffd8a8;
-  color: var(--brand-primary-strong);
-  background: #fff;
+.demo-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 10px;
+  border: 1px solid var(--a-line);
+  border-radius: 9px;
+  background: #fffdfa;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
 }
-.demo-fill:hover {
-  border-color: var(--brand-primary);
-  background: #fff8f0;
-  color: var(--brand-primary);
+.demo-chip:hover {
+  border-color: var(--a-primary);
+  background: #fff7ef;
+  transform: translateY(-1px);
 }
-.btn {
-  width: 100%;
-  margin: 0 0 12px;
+.demo-chip:active {
+  transform: translateY(0);
 }
-.btn + .btn {
-  margin-left: 0;
+.demo-role {
+  font-size: 11px;
+  color: var(--a-text-2);
 }
-.login-btn {
-  background: var(--grad-brand-btn);
-  border: none;
-}
-.login-btn:hover {
-  filter: brightness(1.06);
-}
-.demo-btn {
-  border-color: #ffd8a8;
-  color: var(--brand-primary-strong);
-  background: #fff;
-}
-.demo-btn:hover {
-  border-color: var(--brand-primary);
-  background: #fff8f0;
-  color: var(--brand-primary);
-}
-.tip {
-  margin: 10px 0 0;
-  color: #8a9099;
-  font-size: 12px;
-  text-align: center;
-  line-height: 1.6;
-}
-.link {
-  color: var(--brand-blue);
+.demo-user {
+  font-family: var(--font-mono);
+  font-size: 13px;
   font-weight: 600;
-}
-.link:hover {
-  text-decoration: underline;
+  color: var(--a-text);
 }
 
-/* —— 动效 —— */
-@keyframes floatY {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-14px);
-  }
+/* —— 折叠过渡 —— */
+.demo-fade-enter-active,
+.demo-fade-leave-active {
+  transition: opacity 0.24s ease, transform 0.24s ease;
 }
-@keyframes floatSoft {
-  0%,
-  100% {
-    transform: translateY(0) rotate(var(--tilt, 0deg));
-  }
-  50% {
-    transform: translateY(-10px) rotate(var(--tilt, 0deg));
-  }
-}
-@keyframes cardIn {
-  from {
-    opacity: 0;
-    transform: translateY(22px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+.demo-fade-enter-from,
+.demo-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
 }
 
-/* —— 窄屏：隐藏左侧美食主视觉，表单居中占满 —— */
-@media (max-width: 900px) {
-  .poster-panel {
-    display: none;
-  }
-  .form-panel {
-    padding: 20px;
+@media (prefers-reduced-motion: reduce) {
+  .demo-chevron,
+  .demo-entry .el-icon {
+    transition: none;
   }
 }
 </style>

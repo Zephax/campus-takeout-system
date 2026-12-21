@@ -4,9 +4,9 @@
  * 修改 SITE_NAME 即可让 Logo、浏览器标题、登录/注册页标题等全站同步改名；
  * SITE_TITLE 由 SITE_NAME 派生（如需不同的全称，直接改 SITE_TITLE）。
  */
-export const SITE_NAME = '校园外卖'
+export const SITE_NAME = '福享送'
 export const SITE_TITLE = `${SITE_NAME}点餐系统`
-export const SITE_EN = 'CAMPUS TAKEOUT'
+export const SITE_EN = 'FUXIANGSONG'
 
 /** 角色元信息：徽章文案 / 英文缩写 / 主题色（暖色系） */
 export const ROLE_META = {
@@ -21,13 +21,13 @@ export const MENU_BY_ROLE = {
     { path: '/student/home', title: '店铺列表', icon: 'Shop' },
     { path: '/student/cart', title: '购物车', icon: 'ShoppingCart' },
     { path: '/student/orders', title: '我的订单', icon: 'Tickets' },
-    { path: '/student/ai', title: 'AI 点餐助手', icon: 'MagicStick' }
+    { path: '/student/ai', title: '福小厨', icon: 'MagicStick' }
   ],
   MERCHANT: [
     { path: '/merchant/home', title: '商家首页', icon: 'DataLine' },
+    { path: '/merchant/profile', title: '店铺资料', icon: 'Shop' },
     { path: '/merchant/products', title: '菜品管理', icon: 'Dish' },
-    { path: '/merchant/orders', title: '订单管理', icon: 'Tickets' },
-    { path: '/merchant/shop', title: '店铺设置', icon: 'Setting' }
+    { path: '/merchant/orders', title: '订单管理', icon: 'Tickets' }
   ],
   ADMIN: [
     { path: '/admin/users', title: '用户管理', icon: 'User' },

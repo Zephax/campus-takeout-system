@@ -198,7 +198,7 @@ onMounted(loadUsers)
 }
 .sub {
   margin: 0;
-  color: #909399;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 .hint {
@@ -226,7 +226,7 @@ onMounted(loadUsers)
 }
 .nickname {
   margin-top: 2px;
-  color: #7a879c;
+  color: #9a8c7e;
   font-size: 12px;
 }
 .pager {

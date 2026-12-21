@@ -66,6 +66,14 @@ public class Product {
     @TableField(exist = false)
     private String categoryName;
 
+    /** 平均评分（review 表按菜品聚合，非表字段） */
+    @TableField(exist = false)
+    private Double avgRating;
+
+    /** 评价条数（review 表按菜品聚合，非表字段） */
+    @TableField(exist = false)
+    private Long reviewCount;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

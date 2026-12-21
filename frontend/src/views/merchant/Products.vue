@@ -46,8 +46,12 @@
         <el-table-column label="菜品" min-width="220">
           <template #default="{ row }">
             <div class="product-cell">
-              <div class="thumb" :style="row.image ? null : { background: thumbColor(row.id) }">
-                <img v-if="row.image" :src="row.image" alt="菜品图片" />
+              <div class="thumb" :style="{ background: thumbColor(row.id) }">
+                <el-image v-if="row.image" :src="row.image" fit="cover" lazy class="thumb-img">
+                  <template #error>
+                    <span class="thumb-letter">{{ (row.name || '菜').slice(0, 1) }}</span>
+                  </template>
+                </el-image>
                 <span v-else>{{ (row.name || '菜').slice(0, 1) }}</span>
               </div>
               <div class="product-meta">
@@ -66,7 +70,7 @@
           </template>
         </el-table-column>
         <el-table-column label="价格" width="100" align="right">
-          <template #default="{ row }"><span class="mono">¥{{ formatMoney(row.price) }}</span></template>
+          <template #default="{ row }"><span class="mono price-cell">¥{{ formatMoney(row.price) }}</span></template>
         </el-table-column>
         <el-table-column prop="stock" label="库存" width="90" align="center" />
         <el-table-column prop="sales" label="销量" width="90" align="center" />
@@ -159,7 +163,11 @@
             :on-change="handleImageChange"
           >
             <div v-if="form.image" class="preview" title="点击照片可更换">
-              <img :src="form.image" alt="菜品图片" />
+              <el-image :src="form.image" fit="cover" class="preview-img">
+                <template #error>
+                  <span class="preview-error">图片加载失败</span>
+                </template>
+              </el-image>
               <div class="preview-mask">
                 <span class="preview-tip">点击更换</span>
                 <el-button class="preview-remove" link type="danger" size="small" @click.stop="removeImage">
@@ -262,7 +270,7 @@ const rules = {
   stock: [{ required: true, message: '请输入库存', trigger: 'change' }]
 }
 
-const THUMB_COLORS = ['#409eff', '#67c23a', '#e6a23c', '#f56c6c', '#909399', '#8e6ef7']
+const THUMB_COLORS = ['#f97316', '#ffb547', '#e85d3f', '#c2571a', '#e6a23c', '#8a5636']
 const thumbColor = (id) => THUMB_COLORS[Number(id || 0) % THUMB_COLORS.length]
 const categoryNameOf = (categoryId) =>
   PRODUCT_CATEGORIES.find((item) => item.id === Number(categoryId))?.name || '未分类'
@@ -478,7 +486,7 @@ onMounted(loadProducts)
 }
 .sub {
   margin: 0;
-  color: #909399;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 .head-actions {
@@ -520,10 +528,14 @@ onMounted(loadProducts)
   font-size: 16px;
   overflow: hidden;
 }
-.thumb img {
+.thumb-img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  display: block;
+}
+.thumb-letter {
+  font-size: 16px;
+  color: #fff;
 }
 .product-meta {
   min-width: 0;
@@ -534,12 +546,16 @@ onMounted(loadProducts)
 }
 .product-meta .desc {
   margin-top: 2px;
-  color: #909399;
+  color: var(--text-secondary);
   font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 260px;
+}
+.price-cell {
+  color: var(--warm-caramel-orange, #c2571a);
+  font-weight: 600;
 }
 .pager {
   margin-top: 16px;
@@ -559,16 +575,16 @@ onMounted(loadProducts)
   gap: 6px;
   padding: 24px 0;
   max-width: 260px;
-  border: 1px dashed #b9cdf5;
+  border: 1px dashed #e6d9c8;
   border-radius: 10px;
-  color: #7a879c;
-  background: #f8fbff;
+  color: #9a8c7e;
+  background: #fffbf6;
   transition: border-color 0.2s, color 0.2s, box-shadow 0.2s;
 }
 .image-uploader :deep(.el-upload:hover) .uploader-placeholder {
   border-color: var(--brand-primary);
   color: var(--brand-primary);
-  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.12);
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.12);
 }
 .uploader-icon {
   font-size: 24px;
@@ -578,7 +594,7 @@ onMounted(loadProducts)
 }
 .uploader-tip {
   font-size: 12px;
-  color: #98a1b3;
+  color: #b0a294;
 }
 .preview {
   position: relative;
@@ -586,14 +602,17 @@ onMounted(loadProducts)
   height: 150px;
   border-radius: 10px;
   overflow: hidden;
-  border: 1px solid #ebeef5;
+  border: 1px solid #f0e5da;
   cursor: pointer;
 }
-.preview img {
+.preview-img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
   display: block;
+}
+.preview-error {
+  font-size: 12px;
+  color: #909399;
 }
 .preview-mask {
   position: absolute;
@@ -625,7 +644,7 @@ onMounted(loadProducts)
   flex-wrap: wrap;
 }
 .ai-tip {
-  color: #98a1b3;
+  color: #b0a294;
   font-size: 12px;
 }
 </style>

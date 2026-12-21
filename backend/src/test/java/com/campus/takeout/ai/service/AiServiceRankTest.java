@@ -7,6 +7,7 @@ import com.campus.takeout.category.mapper.CategoryMapper;
 import com.campus.takeout.product.entity.Product;
 import com.campus.takeout.product.mapper.ProductMapper;
 import com.campus.takeout.shop.mapper.ShopMapper;
+import com.campus.takeout.shop.service.ShopAccessService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,8 @@ class AiServiceRankTest {
         aiService = new AiService(
                 mock(ProductMapper.class), mock(CategoryMapper.class), mock(ShopMapper.class),
                 new AiIntentParser(), mock(AiLlmClient.class), mock(LlmIntentExtractor.class),
-                mock(AiChatLogMapper.class), new AiProperties(), new ObjectMapper(), mock(AiReviewMapper.class));
+                mock(AiChatLogMapper.class), new AiProperties(), new ObjectMapper(), mock(AiReviewMapper.class),
+                mock(ShopAccessService.class));
     }
 
     private AiService.Scored scored(long id, long shopId, int score) {

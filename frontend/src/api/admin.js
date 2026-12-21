@@ -1,6 +1,6 @@
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request'
-import { withFallback } from './mock'
+import { withStrict } from './mock'
 
 /**
  * 管理员端接口封装（用户管理 / 商家管理）。
@@ -36,9 +36,16 @@ export const BUSINESS_STATUS = {
   CLOSED: { text: '已打烊', type: 'info' }
 }
 
+export const ADMIN_CONTROL_STATUS = {
+  NORMAL: { text: '正常', type: 'success' },
+  FORCE_CLOSED: { text: '强制关闭', type: 'danger' }
+}
+
 export const userStatusOf = (status) => USER_STATUS[Number(status)] || { text: '未知', type: 'info' }
 export const auditStatusOf = (status) => AUDIT_STATUS[status] || { text: '待审核', type: 'warning' }
 export const businessStatusOf = (status) => BUSINESS_STATUS[status] || { text: '已打烊', type: 'info' }
+export const adminControlStatusOf = (status) =>
+  ADMIN_CONTROL_STATUS[status] || { text: status || '正常', type: 'success' }
 
 /* ------------------------------ 本地假数据 ------------------------------ */
 
@@ -59,24 +66,99 @@ const seedUsers = () => [
 ]
 
 const seedMerchants = () => [
-  { id: 1, userId: 5, username: 'canteen1', merchantName: '一食堂家常菜档口', contactPhone: '135****7712', auditStatus: 'APPROVED', shopId: 1, shopName: '一食堂·家常菜', businessStatus: 'OPEN', createTime: daysAgo(95) },
-  { id: 2, userId: 6, username: 'canteen2', merchantName: '二食堂香锅档口', contactPhone: '188****4516', auditStatus: 'APPROVED', shopId: 2, shopName: '二食堂·麻辣香锅', businessStatus: 'OPEN', createTime: daysAgo(88) },
-  { id: 3, userId: 7, username: 'lightfood', merchantName: '三食堂轻食工坊', contactPhone: '133****6628', auditStatus: 'PENDING', shopId: 3, shopName: '三食堂·轻食沙拉', businessStatus: 'CLOSED', createTime: daysAgo(3) },
-  { id: 4, userId: 8, username: 'noodle', merchantName: '北门兰州牛肉面', contactPhone: '186****9034', auditStatus: 'REJECTED', rejectReason: '证照信息不完整，请补充后重新提交', shopId: 4, shopName: '北门·兰州牛肉面', businessStatus: 'CLOSED', createTime: daysAgo(9) },
-  { id: 5, userId: null, username: '-', merchantName: '南门炸鸡小铺', contactPhone: '150****4419', auditStatus: 'PENDING', shopId: null, shopName: '（待开店）', businessStatus: 'CLOSED', createTime: daysAgo(1) }
+  { id: 1, userId: 5, username: 'canteen1', merchantName: '一食堂家常菜档口', contactPhone: '135****7712', auditStatus: 'APPROVED', shopId: 1, shopName: '一食堂·家常菜', businessStatus: 'OPEN', adminControlStatus: 'NORMAL', adminControlReason: null, createTime: daysAgo(95) },
+  { id: 2, userId: 6, username: 'canteen2', merchantName: '二食堂香锅档口', contactPhone: '188****4516', auditStatus: 'APPROVED', shopId: 2, shopName: '二食堂·麻辣香锅', businessStatus: 'OPEN', adminControlStatus: 'NORMAL', adminControlReason: null, createTime: daysAgo(88) },
+  { id: 3, userId: 7, username: 'lightfood', merchantName: '三食堂轻食工坊', contactPhone: '133****6628', auditStatus: 'PENDING', shopId: 3, shopName: '三食堂·轻食沙拉', businessStatus: 'CLOSED', adminControlStatus: 'NORMAL', adminControlReason: null, createTime: daysAgo(3) },
+  { id: 4, userId: 8, username: 'noodle', merchantName: '北门兰州牛肉面', contactPhone: '186****9034', auditStatus: 'REJECTED', rejectReason: '证照信息不完整，请补充后重新提交', shopId: 4, shopName: '北门·兰州牛肉面', businessStatus: 'CLOSED', adminControlStatus: 'NORMAL', adminControlReason: null, createTime: daysAgo(9) },
+  { id: 5, userId: null, username: '-', merchantName: '南门炸鸡小铺', contactPhone: '150****4419', auditStatus: 'PENDING', shopId: null, shopName: '（待开店）', businessStatus: 'CLOSED', adminControlStatus: 'NORMAL', adminControlReason: null, createTime: daysAgo(1) }
 ]
+
+const seedShopChangeRequests = () => [
+  {
+    id: 1,
+    merchantId: 1,
+    shopId: 1,
+    auditStatus: 'PENDING',
+    rejectReason: null,
+    auditorId: null,
+    auditorName: null,
+    auditTime: null,
+    createTime: daysAgo(0.2),
+    oldData: {
+      shopName: '一食堂·家常菜',
+      description: '校园家常小炒，量大实惠，米饭免费加',
+      logo: '',
+      address: '一食堂 2 楼 201',
+      deliveryFee: 3.0,
+      deliveryEnabled: true,
+      pickupEnabled: true
+    },
+    newData: {
+      shopName: '一食堂·家常菜',
+      description: '校园家常小炒，量大实惠，米饭免费加，新增夜宵档',
+      logo: '',
+      address: '一食堂 2 楼 201',
+      deliveryFee: 4.0,
+      deliveryEnabled: true,
+      pickupEnabled: true
+    }
+  },
+  {
+    id: 2,
+    merchantId: 2,
+    shopId: 2,
+    auditStatus: 'APPROVED',
+    rejectReason: null,
+    auditorId: 1,
+    auditorName: 'admin',
+    auditTime: daysAgo(4),
+    createTime: daysAgo(4.2),
+    oldData: {
+      shopName: '二食堂·麻辣香锅',
+      description: '自选香锅，辣度可调，配米饭更香',
+      logo: '',
+      address: '二食堂 1 楼 105',
+      deliveryFee: 4.0,
+      deliveryEnabled: true,
+      pickupEnabled: false
+    },
+    newData: {
+      shopName: '二食堂·麻辣香锅',
+      description: '自选香锅，辣度可调，配米饭更香，支持自取',
+      logo: '',
+      address: '二食堂 1 楼 105',
+      deliveryFee: 4.0,
+      deliveryEnabled: true,
+      pickupEnabled: true
+    }
+  }
+]
+
+function normalizeAdminStore(parsed) {
+  const merchants = parsed.merchants.map((item) => ({
+    adminControlStatus: 'NORMAL',
+    adminControlReason: null,
+    ...item
+  }))
+  const changeRequests = Array.isArray(parsed.changeRequests)
+    ? parsed.changeRequests
+    : seedShopChangeRequests()
+  return { ...parsed, merchants, changeRequests }
+}
 
 function readStore() {
   try {
     const raw = localStorage.getItem(STORE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.merchants)) return parsed
+      if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.merchants)) {
+        return normalizeAdminStore(parsed)
+      }
     }
   } catch (e) {
     // 数据损坏或存储不可用时重新播种
   }
-  const seeded = { users: seedUsers(), merchants: seedMerchants() }
+  const seeded = normalizeAdminStore({ users: seedUsers(), merchants: seedMerchants() })
   writeStore(seeded)
   return seeded
 }
@@ -183,39 +265,193 @@ function mockUpdateShopStatus(id, businessStatus) {
   if (!merchant) throw fail('商家不存在')
   if (merchant.auditStatus !== 'APPROVED') throw fail('商家未通过审核，无法修改营业状态')
   if (!merchant.shopId) throw fail('该商家尚未创建店铺')
-  merchant.businessStatus = businessStatus === 'OPEN' ? 'OPEN' : 'CLOSED'
+  const next = businessStatus === 'OPEN' ? 'OPEN' : 'CLOSED'
+  if (next === 'OPEN' && merchant.adminControlStatus === 'FORCE_CLOSED') {
+    throw fail('店铺已被强制关闭，请先解除强制关闭再开店')
+  }
+  merchant.businessStatus = next
   writeStore(store)
   return clone(merchant)
+}
+
+function diffSnapshot(oldSnap, newSnap) {
+  const before = oldSnap || {}
+  const after = newSnap || {}
+  const text = (v) => (v == null ? '' : String(v))
+  const logoText = (v) => (String(v || '').trim() ? '已上传 Logo' : '未设置')
+  const feeText = (v) => `¥${Number(v || 0).toFixed(2)}`
+  const boolText = (v) => (v ? '支持' : '不支持')
+  const fields = []
+  const add = (field, label, oldText, newText) => {
+    if (oldText !== newText) fields.push({ field, label, oldText, newText })
+  }
+  add('shopName', '店铺名称', text(before.shopName), text(after.shopName))
+  add('description', '店铺简介', text(before.description), text(after.description))
+  add('logo', '店铺 Logo', logoText(before.logo), logoText(after.logo))
+  add('address', '店铺地址', text(before.address), text(after.address))
+  add('deliveryFee', '配送费', feeText(before.deliveryFee), feeText(after.deliveryFee))
+  add('deliveryEnabled', '商家配送', boolText(before.deliveryEnabled), boolText(after.deliveryEnabled))
+  add('pickupEnabled', '到店自取', boolText(before.pickupEnabled), boolText(after.pickupEnabled))
+  return fields
+}
+
+function mockControlShop(id, action, reason) {
+  const store = readStore()
+  const merchant = store.merchants.find((item) => item.id === Number(id))
+  if (!merchant) throw fail('商家不存在')
+  if (merchant.auditStatus !== 'APPROVED') throw fail('商家未通过审核，无法控制营业状态')
+  if (!merchant.shopId) throw fail('该商家尚未创建店铺')
+  if (action === 'FORCE_CLOSE') {
+    const text = String(reason || '').trim()
+    if (!text) throw fail('强制关闭时必须填写原因')
+    if (merchant.adminControlStatus === 'FORCE_CLOSED') throw fail('店铺已处于强制关闭状态')
+    merchant.adminControlStatus = 'FORCE_CLOSED'
+    merchant.adminControlReason = text
+    merchant.businessStatus = 'CLOSED'
+  } else if (action === 'RELEASE') {
+    if (merchant.adminControlStatus !== 'FORCE_CLOSED') throw fail('店铺当前未被强制关闭')
+    merchant.adminControlStatus = 'NORMAL'
+    merchant.adminControlReason = null
+    // 解除强制关闭不自动开店，保持打烊由商家自行决定
+    merchant.businessStatus = 'CLOSED'
+  } else {
+    throw fail('管控操作不合法')
+  }
+  writeStore(store)
+  return clone(merchant)
+}
+
+function mockShopChangePage(params = {}) {
+  const store = readStore()
+  const keyword = String(params.keyword || '').trim()
+  const auditStatus = String(params.auditStatus || '').trim()
+  let list = store.changeRequests.slice()
+  const withNames = (req) => {
+    const merchant = store.merchants.find((item) => item.id === Number(req.merchantId))
+    const shopName = req.newData?.shopName || merchant?.shopName || ''
+    return {
+      id: req.id,
+      merchantId: req.merchantId,
+      merchantName: merchant?.merchantName || '',
+      contactPhone: merchant?.contactPhone || '',
+      shopId: req.shopId,
+      shopName,
+      auditStatus: req.auditStatus,
+      rejectReason: req.rejectReason,
+      changedFields: diffSnapshot(req.oldData, req.newData),
+      createTime: req.createTime,
+      auditTime: req.auditTime
+    }
+  }
+  let views = list.map(withNames)
+  if (keyword) {
+    views = views.filter((item) => `${item.merchantName}${item.shopName}${item.contactPhone}`.includes(keyword))
+  }
+  if (auditStatus) views = views.filter((item) => item.auditStatus === auditStatus)
+  views = views.sort((a, b) => b.id - a.id)
+  return paginate(views, params)
+}
+
+function mockShopChangeDetail(id) {
+  const store = readStore()
+  const req = store.changeRequests.find((item) => item.id === Number(id))
+  if (!req) throw fail('修改申请不存在')
+  const merchant = store.merchants.find((item) => item.id === Number(req.merchantId))
+  return clone({
+    id: req.id,
+    merchantId: req.merchantId,
+    merchantName: merchant?.merchantName || '',
+    contactPhone: merchant?.contactPhone || '',
+    shopId: req.shopId,
+    shopName: req.newData?.shopName || merchant?.shopName || '',
+    businessStatus: merchant?.businessStatus ?? null,
+    adminControlStatus: merchant?.adminControlStatus ?? null,
+    adminControlReason: merchant?.adminControlReason ?? null,
+    auditStatus: req.auditStatus,
+    rejectReason: req.rejectReason,
+    auditorId: req.auditorId,
+    auditorName: req.auditorName,
+    auditTime: req.auditTime,
+    createTime: req.createTime,
+    oldData: req.oldData,
+    newData: req.newData,
+    changedFields: diffSnapshot(req.oldData, req.newData)
+  })
+}
+
+function mockAuditShopChange(id, auditStatus, rejectReason) {
+  const store = readStore()
+  const req = store.changeRequests.find((item) => item.id === Number(id))
+  if (!req) throw fail('修改申请不存在')
+  if (!['APPROVED', 'REJECTED'].includes(auditStatus)) throw fail('审核结果不合法')
+  if (req.auditStatus !== 'PENDING') throw fail('该申请已审核，请勿重复操作')
+  const reason = String(rejectReason || '').trim()
+  if (auditStatus === 'REJECTED' && !reason) throw fail('驳回时必须填写驳回原因')
+  req.auditStatus = auditStatus
+  req.rejectReason = auditStatus === 'REJECTED' ? reason : null
+  req.auditorId = 1
+  req.auditorName = 'admin'
+  req.auditTime = new Date().toISOString()
+  if (auditStatus === 'APPROVED' && req.newData) {
+    const merchant = store.merchants.find((item) => item.id === Number(req.merchantId))
+    if (merchant) merchant.shopName = req.newData.shopName
+  }
+  writeStore(store)
+  return mockShopChangeDetail(id)
 }
 
 /* -------------------------------- 对外接口 -------------------------------- */
 
 export const getAdminUsers = (params) =>
-  withFallback(
+  withStrict(
     () => request.get('/admin/users', { params }),
     () => mockUserPage(params)
   )
 
 export const updateAdminUserStatus = (id, status) =>
-  withFallback(
+  withStrict(
     () => request.put(`/admin/users/${id}/status`, { status }),
     () => mockUpdateUserStatus(id, status)
   )
 
 export const getAdminMerchants = (params) =>
-  withFallback(
+  withStrict(
     () => request.get('/admin/merchants', { params }),
     () => mockMerchantPage(params)
   )
 
 export const auditAdminMerchant = (id, auditStatus, rejectReason) =>
-  withFallback(
+  withStrict(
     () => request.put(`/admin/merchants/${id}/audit`, { auditStatus, rejectReason }),
     () => mockAuditMerchant(id, auditStatus, rejectReason)
   )
 
 export const updateAdminMerchantShopStatus = (id, businessStatus) =>
-  withFallback(
+  withStrict(
     () => request.put(`/admin/merchants/${id}/shop-status`, { businessStatus }),
     () => mockUpdateShopStatus(id, businessStatus)
+  )
+
+export const controlAdminMerchantShop = (id, action, reason) =>
+  withStrict(
+    () => request.put(`/admin/merchants/${id}/shop-control`, { action, reason }),
+    () => mockControlShop(id, action, reason)
+  )
+
+export const getAdminShopChangeRequests = (params) =>
+  withStrict(
+    () => request.get('/admin/shop-change-requests', { params }),
+    () => mockShopChangePage(params)
+  )
+
+export const getAdminShopChangeDetail = (id) =>
+  withStrict(
+    () => request.get(`/admin/shop-change-requests/${id}`),
+    () => mockShopChangeDetail(id)
+  )
+
+export const auditAdminShopChange = (id, auditStatus, rejectReason) =>
+  withStrict(
+    () => request.put(`/admin/shop-change-requests/${id}/audit`, { auditStatus, rejectReason }),
+    () => mockAuditShopChange(id, auditStatus, rejectReason)
   )

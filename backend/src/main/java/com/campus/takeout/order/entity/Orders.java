@@ -71,6 +71,9 @@ public class Orders {
     /** 出餐完成时间 */
     private LocalDateTime finishTime;
 
+    /** 用户确认完成时间，为空表示未确认 */
+    private LocalDateTime confirmTime;
+
     /** 商家拒单原因 */
     private String rejectReason;
 

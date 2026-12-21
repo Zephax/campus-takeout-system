@@ -1,12 +1,8 @@
 <template>
-  <router-view v-slot="{ Component }">
-    <transition name="fade-slide" mode="out-in">
-      <component :is="Component" />
-    </transition>
-  </router-view>
+  <router-view />
 </template>
 
 <script setup>
-// 根组件：承载路由出口，并为顶层路由（登录/布局）切换提供过渡。
-// 子路由（各页面）之间的过渡由 BasicLayout 内部的 router-view 过渡完成。
+// 根组件：承载路由出口。跨布局切换（登录 ↔ 学生端/商家端/管理端）不做顶层过渡，
+// 各布局内部的 router-view 负责页面之间的过渡，避免 out-in 过渡残留旧组件 DOM。
 </script>

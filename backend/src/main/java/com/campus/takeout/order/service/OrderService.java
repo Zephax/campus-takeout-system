@@ -12,16 +12,20 @@ import com.campus.takeout.common.BusinessException;
 import com.campus.takeout.common.ResultCode;
 import com.campus.takeout.order.dto.CreateOrderRequest;
 import com.campus.takeout.order.dto.OrderDetail;
+import com.campus.takeout.order.dto.ReviewRequest;
 import com.campus.takeout.order.entity.OrderItem;
 import com.campus.takeout.order.entity.Orders;
+import com.campus.takeout.order.entity.Review;
 import com.campus.takeout.order.enums.OrderStatus;
 import com.campus.takeout.order.mapper.OrderItemMapper;
 import com.campus.takeout.order.mapper.OrdersMapper;
+import com.campus.takeout.order.mapper.ReviewMapper;
 import com.campus.takeout.payment.service.PaymentService;
 import com.campus.takeout.product.entity.Product;
 import com.campus.takeout.product.mapper.ProductMapper;
 import com.campus.takeout.shop.entity.Shop;
 import com.campus.takeout.shop.mapper.ShopMapper;
+import com.campus.takeout.shop.service.ShopAccessService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -29,10 +33,14 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 订单业务：下单、列表、详情、取消、支付。
@@ -60,11 +68,14 @@ public class OrderService {
     private final CategoryMapper categoryMapper;
     private final ShopMapper shopMapper;
     private final PaymentService paymentService;
+    private final ReviewMapper reviewMapper;
+    private final ShopAccessService shopAccessService;
 
     public OrderService(OrdersMapper ordersMapper, OrderItemMapper orderItemMapper,
                         CartMapper cartMapper, CartItemMapper cartItemMapper,
                         ProductMapper productMapper, CategoryMapper categoryMapper,
-                        ShopMapper shopMapper, PaymentService paymentService) {
+                        ShopMapper shopMapper, PaymentService paymentService,
+                        ReviewMapper reviewMapper, ShopAccessService shopAccessService) {
         this.ordersMapper = ordersMapper;
         this.orderItemMapper = orderItemMapper;
         this.cartMapper = cartMapper;
@@ -73,6 +84,8 @@ public class OrderService {
         this.categoryMapper = categoryMapper;
         this.shopMapper = shopMapper;
         this.paymentService = paymentService;
+        this.reviewMapper = reviewMapper;
+        this.shopAccessService = shopAccessService;
     }
 
     /**
@@ -85,9 +98,8 @@ public class OrderService {
         if (shop == null) {
             throw new BusinessException(ResultCode.NOT_FOUND);
         }
-        if (!Shop.STATUS_OPEN.equals(shop.getBusinessStatus())) {
-            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "店铺当前休息中，暂不接单");
-        }
+        // 下单时重新校验：营业中、未被管理员强制关闭、商家审核通过且账号启用
+        shopAccessService.requireOrderable(shop);
 
         Cart cart = cartMapper.selectOne(new LambdaQueryWrapper<Cart>()
                 .eq(Cart::getUserId, userId)
@@ -209,10 +221,17 @@ public class OrderService {
             shopNames.put(shop.getId(), shop.getShopName());
         }
 
+        List<Review> reviews = reviewMapper.selectList(new LambdaQueryWrapper<Review>()
+                .in(Review::getOrderId, orderIds)
+                .select(Review::getOrderId));
+        Set<Long> reviewedOrderIds = reviews.stream().map(Review::getOrderId).collect(Collectors.toSet());
+
         List<OrderDetail> details = new ArrayList<>(orders.size());
         for (Orders order : orders) {
-            details.add(OrderDetail.from(order, shopNames.get(order.getShopId()),
-                    itemsByOrder.getOrDefault(order.getId(), List.of())));
+            OrderDetail detail = OrderDetail.from(order, shopNames.get(order.getShopId()),
+                    itemsByOrder.getOrDefault(order.getId(), List.of()));
+            detail.setReviewed(reviewedOrderIds.contains(order.getId()));
+            details.add(detail);
         }
         return details;
     }
@@ -268,6 +287,74 @@ public class OrderService {
         return detailOf(ordersMapper.selectById(orderId));
     }
 
+    /**
+     * 确认订单完成：仅已完成订单可确认，幂等（重复确认直接返回最新详情）。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public OrderDetail confirm(Long userId, Long orderId) {
+        Orders order = requireOwnedOrder(userId, orderId);
+        if (order.getOrderStatus() != OrderStatus.COMPLETED) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "仅已完成的订单可以确认完成");
+        }
+        if (order.getConfirmTime() == null) {
+            ordersMapper.update(null, new LambdaUpdateWrapper<Orders>()
+                    .eq(Orders::getId, orderId)
+                    .eq(Orders::getUserId, userId)
+                    .eq(Orders::getOrderStatus, OrderStatus.COMPLETED)
+                    .isNull(Orders::getConfirmTime)
+                    .set(Orders::getConfirmTime, LocalDateTime.now()));
+        }
+        return detailOf(ordersMapper.selectById(orderId));
+    }
+
+    /**
+     * 提交评价：每单一次，按订单内菜品逐项打分写入 review 表（product_id 非空，供 AI 推荐聚合评分），
+     * 整单文字评价写入每条菜品记录。校验归属、订单已完成、未评价过。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public OrderDetail review(Long userId, Long orderId, ReviewRequest request) {
+        Orders order = requireOwnedOrder(userId, orderId);
+        if (order.getOrderStatus() != OrderStatus.COMPLETED) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "仅已完成的订单可以评价");
+        }
+        long existed = reviewMapper.selectCount(new LambdaQueryWrapper<Review>()
+                .eq(Review::getOrderId, orderId));
+        if (existed > 0) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该订单已评价，不能重复评价");
+        }
+
+        List<OrderItem> items = orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
+                .eq(OrderItem::getOrderId, orderId));
+        Set<Long> productIds = items.stream().map(OrderItem::getProductId).collect(Collectors.toSet());
+        Map<Long, Integer> ratings = new LinkedHashMap<>();
+        for (ReviewRequest.ItemRating item : request.getItems()) {
+            if (item.getProductId() == null || !productIds.contains(item.getProductId())) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "评价的菜品不属于该订单");
+            }
+            if (item.getRating() == null || item.getRating() < 1 || item.getRating() > 5) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "评分需在 1-5 之间");
+            }
+            // 同一菜品重复提交时以最后一次为准
+            ratings.put(item.getProductId(), item.getRating());
+        }
+        if (ratings.isEmpty()) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "请至少对一个菜品评分");
+        }
+
+        String content = StringUtils.hasText(request.getContent()) ? request.getContent().trim() : null;
+        for (Map.Entry<Long, Integer> entry : ratings.entrySet()) {
+            Review review = new Review();
+            review.setOrderId(orderId);
+            review.setUserId(userId);
+            review.setProductId(entry.getKey());
+            review.setShopId(order.getShopId());
+            review.setRating(entry.getValue());
+            review.setContent(content);
+            reviewMapper.insert(review);
+        }
+        return detailOf(ordersMapper.selectById(orderId));
+    }
+
     private Orders requireOwnedOrder(Long userId, Long orderId) {
         Orders order = ordersMapper.selectById(orderId);
         if (order == null) {
@@ -284,7 +371,10 @@ public class OrderService {
         List<OrderItem> items = orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
                 .eq(OrderItem::getOrderId, order.getId())
                 .orderByAsc(OrderItem::getId));
-        return OrderDetail.from(order, shop == null ? null : shop.getShopName(), items);
+        OrderDetail detail = OrderDetail.from(order, shop == null ? null : shop.getShopName(), items);
+        detail.setReviewed(reviewMapper.selectCount(new LambdaQueryWrapper<Review>()
+                .eq(Review::getOrderId, order.getId())) > 0);
+        return detail;
     }
 
     private Map<Long, Product> loadProducts(List<CartItem> cartItems) {

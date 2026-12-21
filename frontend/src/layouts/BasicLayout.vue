@@ -3,7 +3,7 @@
     <el-aside width="220px" class="aside">
       <div class="side-inner">
         <div class="brand">
-          <div class="brand-logo">{{ logoMark }}</div>
+          <img class="brand-logo" :src="logoImg" alt="福享送" />
           <div class="brand-text">
             <span class="brand-name">{{ SITE_NAME }}</span>
             <span class="brand-en">{{ SITE_EN }}</span>
@@ -47,13 +47,6 @@
           <span class="accent"></span>
           <span>{{ route.meta.title || SITE_TITLE }}</span>
         </div>
-        <div v-if="isMerchant && merchantShopStore.shopName" class="header-shop">
-          <el-icon class="shop-icon"><Shop /></el-icon>
-          <span class="shop-name">{{ merchantShopStore.shopName }}</span>
-          <el-tag v-if="merchantShopStore.businessStatus" :type="merchantShopStore.businessStatus === 'OPEN' ? 'success' : 'info'" size="small" effect="light">
-            {{ merchantShopStore.businessStatus === 'OPEN' ? '营业中' : '已打烊' }}
-          </el-tag>
-        </div>
       </el-header>
       <el-main class="content">
         <router-view v-slot="{ Component, route: childRoute }">
@@ -67,41 +60,22 @@
 </template>
 
 <script setup>
-import { computed, onMounted, watch } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import { useMerchantShopStore } from '@/stores/merchantShop'
 import { MENU_BY_ROLE, ROLE_META, SITE_EN, SITE_NAME, SITE_TITLE } from '@/utils/constants'
 import { isDemoMode } from '@/utils/demo'
+import logoImg from '@/assets/logo.png'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
-const merchantShopStore = useMerchantShopStore()
 
 const activeMenu = computed(() => route.path)
 const roleMeta = computed(() => ROLE_META[userStore.role] || null)
 const menuItems = computed(() => MENU_BY_ROLE[userStore.role] || [])
-const logoMark = computed(() => SITE_NAME.slice(0, 1))
 const avatarText = computed(() => (userStore.userInfo?.nickname || '未').slice(0, 1))
 const demoMode = computed(() => isDemoMode())
-
-const isMerchant = computed(() => userStore.role === 'MERCHANT')
-
-async function loadShop() {
-  if (!isMerchant.value) {
-    merchantShopStore.reset()
-    return
-  }
-  try {
-    await merchantShopStore.load()
-  } catch (e) {
-    merchantShopStore.reset()
-  }
-}
-
-onMounted(loadShop)
-watch(isMerchant, loadShop)
 
 function handleLogout() {
   userStore.logout()
@@ -142,15 +116,9 @@ function handleLogout() {
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: var(--grad-brand);
-  color: #fff;
-  font-size: 20px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  object-fit: cover;
   flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(255, 138, 0, 0.35);
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3);
 }
 .brand-text {
   display: flex;
@@ -217,7 +185,7 @@ function handleLogout() {
   transition: transform 0.2s ease, color 0.2s ease;
 }
 .side-menu :deep(.el-menu-item:hover) {
-  background: #fff8ec;
+  background: var(--warm-cream, #fff8ef);
   color: var(--text-primary);
 }
 .side-menu :deep(.el-menu-item:hover .el-icon) {
@@ -242,7 +210,7 @@ function handleLogout() {
   height: 20px;
   border-radius: 2px;
   background: var(--brand-primary);
-  box-shadow: 0 0 8px rgba(255, 122, 0, 0.45);
+  box-shadow: 0 0 8px rgba(249, 115, 22, 0.4);
 }
 
 /* —— 底部用户卡片 —— */
@@ -256,21 +224,21 @@ function handleLogout() {
   gap: 10px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: #f7f7f8;
-  border: 1px solid var(--border-color);
+  background: var(--warm-cream, #fff8ef);
+  border: 1px solid #f3e4d3;
 }
 .avatar {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: var(--grad-brand);
+  background: var(--grad-brand-btn);
   color: #fff;
   font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 3px 10px rgba(255, 138, 0, 0.3);
+  box-shadow: 0 3px 10px rgba(249, 115, 22, 0.28);
 }
 .user-meta {
   flex: 1;
@@ -336,31 +304,7 @@ function handleLogout() {
   height: 18px;
   border-radius: 2px;
   background: var(--grad-brand);
-  box-shadow: 0 0 8px rgba(255, 138, 0, 0.35);
-}
-.header-shop {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: var(--side-active-bg);
-  border: 1px solid var(--border-color);
-}
-.shop-icon {
-  color: var(--brand-primary);
-  font-size: 16px;
-  flex-shrink: 0;
-}
-.shop-name {
-  max-width: 260px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-primary);
+  box-shadow: 0 0 8px rgba(249, 115, 22, 0.35);
 }
 .content {
   padding: 0;

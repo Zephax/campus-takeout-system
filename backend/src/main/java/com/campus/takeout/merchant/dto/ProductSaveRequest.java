@@ -30,8 +30,8 @@ public class ProductSaveRequest {
     @Size(max = 500, message = "菜品介绍最长 500 字")
     private String description;
 
-    /** 图片地址（dataURL 或文件地址），可空 */
-    @Size(max = 255, message = "图片地址过长")
+    /** 图片地址（dataURL 或文件地址），可空；压缩后的 Base64 dataURL 可超过 255 字符 */
+    @Size(max = 2_000_000, message = "图片数据过大，请更换更小的图片")
     private String image;
 
     @Min(value = 0, message = "辣度取值不合法")

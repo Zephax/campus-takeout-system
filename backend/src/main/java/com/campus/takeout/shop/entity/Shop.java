@@ -18,6 +18,9 @@ public class Shop {
     public static final String STATUS_OPEN = "OPEN";
     public static final String STATUS_CLOSED = "CLOSED";
 
+    public static final String ADMIN_CONTROL_NORMAL = "NORMAL";
+    public static final String ADMIN_CONTROL_FORCE_CLOSED = "FORCE_CLOSED";
+
     @TableId(type = IdType.AUTO)
     private Long id;
 
@@ -34,6 +37,12 @@ public class Shop {
 
     /** OPEN / CLOSED */
     private String businessStatus;
+
+    /** NORMAL / FORCE_CLOSED */
+    private String adminControlStatus;
+
+    /** 管理员强制关闭原因 */
+    private String adminControlReason;
 
     /** 是否支持商家配送：数据库 TINYINT 1/0，映射为 Boolean */
     private Boolean deliveryEnabled;

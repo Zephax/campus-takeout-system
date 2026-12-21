@@ -16,6 +16,7 @@ import com.campus.takeout.order.mapper.OrdersMapper;
 import com.campus.takeout.product.mapper.ProductMapper;
 import com.campus.takeout.shop.entity.Shop;
 import com.campus.takeout.shop.mapper.ShopMapper;
+import com.campus.takeout.shop.service.ShopAccessService;
 import com.campus.takeout.user.entity.SysUser;
 import com.campus.takeout.user.mapper.UserMapper;
 import org.springframework.stereotype.Service;
@@ -48,19 +49,22 @@ public class MerchantOrderService {
     private final MerchantMapper merchantMapper;
     private final UserMapper userMapper;
     private final ProductMapper productMapper;
+    private final ShopAccessService shopAccessService;
 
     public MerchantOrderService(OrdersMapper ordersMapper,
                                 OrderItemMapper orderItemMapper,
                                 ShopMapper shopMapper,
                                 MerchantMapper merchantMapper,
                                 UserMapper userMapper,
-                                ProductMapper productMapper) {
+                                ProductMapper productMapper,
+                                ShopAccessService shopAccessService) {
         this.ordersMapper = ordersMapper;
         this.orderItemMapper = orderItemMapper;
         this.shopMapper = shopMapper;
         this.merchantMapper = merchantMapper;
         this.userMapper = userMapper;
         this.productMapper = productMapper;
+        this.shopAccessService = shopAccessService;
     }
 
     /**
@@ -215,13 +219,9 @@ public class MerchantOrderService {
         return detailOf(ordersMapper.selectById(orderId));
     }
 
-    /** 查询当前商家名下的店铺 id 列表，非商家账号直接拒绝。 */
+    /** 查询当前商家名下的店铺 id 列表，要求账号启用且入驻审核通过。 */
     private List<Long> shopIdsOf(Long userId) {
-        Merchant merchant = merchantMapper.selectOne(new LambdaQueryWrapper<Merchant>()
-                .eq(Merchant::getUserId, userId));
-        if (merchant == null) {
-            throw new BusinessException(ResultCode.FORBIDDEN.getCode(), "仅商家账号可管理订单");
-        }
+        Merchant merchant = shopAccessService.requireApprovedMerchant(userId);
         List<Shop> shops = shopMapper.selectList(new LambdaQueryWrapper<Shop>()
                 .eq(Shop::getMerchantId, merchant.getId()));
         return shops.stream().map(Shop::getId).toList();

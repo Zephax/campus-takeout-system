@@ -141,20 +141,80 @@ public class AdminMerchantService {
         if (shop == null) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该商家尚未创建店铺");
         }
+        if (Shop.STATUS_OPEN.equals(businessStatus)
+                && Shop.ADMIN_CONTROL_FORCE_CLOSED.equals(shop.getAdminControlStatus())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "店铺已被强制关闭，请先解除强制关闭再开店");
+        }
         if (businessStatus.equals(shop.getBusinessStatus())) {
             return buildView(merchant);
         }
 
-        int rows = shopMapper.update(null, new LambdaUpdateWrapper<Shop>()
+        LambdaUpdateWrapper<Shop> update = new LambdaUpdateWrapper<Shop>()
                 .eq(Shop::getId, shop.getId())
                 .ne(Shop::getBusinessStatus, businessStatus)
-                .set(Shop::getBusinessStatus, businessStatus));
+                .set(Shop::getBusinessStatus, businessStatus);
+        if (Shop.STATUS_OPEN.equals(businessStatus)) {
+            update.and(w -> w.isNull(Shop::getAdminControlStatus)
+                    .or().eq(Shop::getAdminControlStatus, Shop.ADMIN_CONTROL_NORMAL));
+        }
+        int rows = shopMapper.update(null, update);
         if (rows == 0) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "店铺营业状态已变更，请刷新后重试");
         }
 
         logService.record(operatorId, AdminOperationLog.ACTION_SHOP_STATUS, AdminOperationLog.TARGET_MERCHANT, id,
                 Shop.STATUS_OPEN.equals(businessStatus) ? "开店" : "打烊");
+        return buildView(merchant);
+    }
+
+    /**
+     * 管理员最高管控：强制关闭店铺（同时打烊并记录原因）/ 解除强制关闭。
+     * 解除后店铺保持打烊，由商家自行决定是否重新开店。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public MerchantView controlShop(Long id, String action, String reason, Long operatorId) {
+        if (!"FORCE_CLOSE".equals(action) && !"RELEASE".equals(action)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "管控操作不合法");
+        }
+        Merchant merchant = merchantMapper.selectById(id);
+        if (merchant == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND);
+        }
+        Shop shop = findShopByMerchant(id);
+        if (shop == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "该商家尚未创建店铺");
+        }
+        String finalReason = reason == null ? null : reason.trim();
+        if ("FORCE_CLOSE".equals(action)) {
+            if (!StringUtils.hasText(finalReason)) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "强制关闭必须填写原因");
+            }
+            int rows = shopMapper.update(null, new LambdaUpdateWrapper<Shop>()
+                    .eq(Shop::getId, shop.getId())
+                    .set(Shop::getBusinessStatus, Shop.STATUS_CLOSED)
+                    .set(Shop::getAdminControlStatus, Shop.ADMIN_CONTROL_FORCE_CLOSED)
+                    .set(Shop::getAdminControlReason, finalReason));
+            if (rows == 0) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "店铺状态更新失败，请刷新后重试");
+            }
+            logService.record(operatorId, AdminOperationLog.ACTION_SHOP_CONTROL, AdminOperationLog.TARGET_SHOP,
+                    shop.getId(), "强制关闭店铺：" + finalReason);
+        } else {
+            if (!Shop.ADMIN_CONTROL_FORCE_CLOSED.equals(shop.getAdminControlStatus())) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "店铺当前未被强制关闭");
+            }
+            int rows = shopMapper.update(null, new LambdaUpdateWrapper<Shop>()
+                    .eq(Shop::getId, shop.getId())
+                    .eq(Shop::getAdminControlStatus, Shop.ADMIN_CONTROL_FORCE_CLOSED)
+                    .set(Shop::getAdminControlStatus, Shop.ADMIN_CONTROL_NORMAL)
+                    .set(Shop::getAdminControlReason, null)
+                    .set(Shop::getBusinessStatus, Shop.STATUS_CLOSED));
+            if (rows == 0) {
+                throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "店铺管控状态已变更，请刷新后重试");
+            }
+            logService.record(operatorId, AdminOperationLog.ACTION_SHOP_CONTROL, AdminOperationLog.TARGET_SHOP,
+                    shop.getId(), "解除强制关闭（店铺保持打烊，由商家自行开店）");
+        }
         return buildView(merchant);
     }
 

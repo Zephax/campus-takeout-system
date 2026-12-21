@@ -8,6 +8,7 @@ import com.campus.takeout.common.BusinessException;
 import com.campus.takeout.common.ResultCode;
 import com.campus.takeout.merchant.dto.CreateShopRequest;
 import com.campus.takeout.merchant.dto.ShopTypeOption;
+import com.campus.takeout.merchant.dto.ShopUpdateRequest;
 import com.campus.takeout.merchant.dto.ShopView;
 import com.campus.takeout.merchant.entity.Merchant;
 import com.campus.takeout.merchant.mapper.MerchantMapper;
@@ -161,6 +162,45 @@ public class MerchantShopService {
                 .set(Shop::getBusinessStatus, businessStatus));
         if (rows == 0) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "店铺营业状态已变更，请刷新后重试");
+        }
+        return getMyShop(userId);
+    }
+
+    /**
+     * 编辑店铺基本资料（名称/简介/地址/配送费/配送与自取开关）。
+     * 只允许修改 merchant_id 归属当前商家的店铺；配送与自取至少保留一种，
+     * 否则店铺既无法配送也无法自取，订单无法履约。
+     */
+    @Transactional
+    public ShopView update(Long userId, ShopUpdateRequest request) {
+        Shop shop = findShopByUserId(userId);
+        if (shop == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "尚未创建店铺");
+        }
+        boolean deliveryEnabled = request.getDeliveryEnabled() == null
+                ? Boolean.TRUE.equals(shop.getDeliveryEnabled())
+                : request.getDeliveryEnabled();
+        boolean pickupEnabled = request.getPickupEnabled() == null
+                ? Boolean.TRUE.equals(shop.getPickupEnabled())
+                : request.getPickupEnabled();
+        if (!deliveryEnabled && !pickupEnabled) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "至少需要支持配送或到店自取中的一种");
+        }
+        BigDecimal deliveryFee = request.getDeliveryFee() == null ? shop.getDeliveryFee() : request.getDeliveryFee();
+        if (deliveryFee == null) {
+            deliveryFee = DEFAULT_DELIVERY_FEE;
+        }
+
+        int rows = shopMapper.update(null, new LambdaUpdateWrapper<Shop>()
+                .eq(Shop::getId, shop.getId())
+                .set(Shop::getShopName, request.getShopName().trim())
+                .set(Shop::getDescription, StringUtils.hasText(request.getDescription()) ? request.getDescription().trim() : null)
+                .set(Shop::getAddress, request.getAddress().trim())
+                .set(Shop::getDeliveryEnabled, deliveryEnabled)
+                .set(Shop::getPickupEnabled, pickupEnabled)
+                .set(Shop::getDeliveryFee, deliveryFee));
+        if (rows == 0) {
+            throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "店铺不存在，请刷新后重试");
         }
         return getMyShop(userId);
     }

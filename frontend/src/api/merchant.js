@@ -436,6 +436,67 @@ function mockHotProducts(limit = 5) {
     }))
 }
 
+/* -------------------------------- 店铺 -------------------------------- */
+
+const SHOP_STORE_KEY = 'takeout.merchantShopMock'
+
+function seedShop() {
+  return {
+    id: 1,
+    shopName: '一食堂·家常菜',
+    shopType: 'RICE',
+    description: '校园家常小炒，量大实惠，米饭免费加',
+    address: '一食堂 2 楼 201',
+    businessStatus: 'OPEN',
+    deliveryEnabled: true,
+    pickupEnabled: true,
+    deliveryFee: 3.0
+  }
+}
+
+function readShopStore() {
+  try {
+    const raw = localStorage.getItem(SHOP_STORE_KEY)
+    if (raw) return JSON.parse(raw)
+  } catch (e) {
+    // 数据损坏时重新播种
+  }
+  const seeded = seedShop()
+  writeShopStore(seeded)
+  return seeded
+}
+
+function writeShopStore(shop) {
+  try {
+    localStorage.setItem(SHOP_STORE_KEY, JSON.stringify(shop))
+  } catch (e) {
+    // 存储不可用只影响刷新后保留
+  }
+}
+
+function mockGetMyShop() {
+  return clone(readShopStore())
+}
+
+function mockUpdateMyShop(data = {}) {
+  const shop = readShopStore()
+  shop.shopName = String(data.shopName || '').trim()
+  shop.description = String(data.description || '').trim()
+  shop.address = String(data.address || '').trim()
+  shop.deliveryFee = round2(data.deliveryFee)
+  shop.deliveryEnabled = Boolean(data.deliveryEnabled)
+  shop.pickupEnabled = Boolean(data.pickupEnabled)
+  writeShopStore(shop)
+  return clone(shop)
+}
+
+function mockUpdateShopStatus(businessStatus) {
+  const shop = readShopStore()
+  shop.businessStatus = businessStatus === 'CLOSED' ? 'CLOSED' : 'OPEN'
+  writeShopStore(shop)
+  return clone(shop)
+}
+
 /* -------------------------------- 对外接口 -------------------------------- */
 
 export const getMerchantProducts = (params) =>
@@ -521,4 +582,22 @@ export const generateProductDescription = (payload) =>
   withFallback(
     () => request.post('/ai/generate-description', payload),
     () => mockGenerateDescription(payload)
+  )
+
+export const getMyShop = () =>
+  withFallback(
+    () => request.get('/merchant/shop'),
+    () => mockGetMyShop()
+  )
+
+export const updateMyShop = (data) =>
+  withFallback(
+    () => request.put('/merchant/shop', data),
+    () => mockUpdateMyShop(data)
+  )
+
+export const updateShopStatus = (businessStatus) =>
+  withFallback(
+    () => request.put('/merchant/shop/status', { businessStatus }),
+    () => mockUpdateShopStatus(businessStatus)
   )

@@ -47,6 +47,13 @@
           <span class="accent"></span>
           <span>{{ route.meta.title || SITE_TITLE }}</span>
         </div>
+        <div v-if="isMerchant && merchantShopStore.shopName" class="header-shop">
+          <el-icon class="shop-icon"><Shop /></el-icon>
+          <span class="shop-name">{{ merchantShopStore.shopName }}</span>
+          <el-tag v-if="merchantShopStore.businessStatus" :type="merchantShopStore.businessStatus === 'OPEN' ? 'success' : 'info'" size="small" effect="light">
+            {{ merchantShopStore.businessStatus === 'OPEN' ? '营业中' : '已打烊' }}
+          </el-tag>
+        </div>
       </el-header>
       <el-main class="content">
         <router-view v-slot="{ Component, route: childRoute }">
@@ -60,15 +67,17 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import { useMerchantShopStore } from '@/stores/merchantShop'
 import { MENU_BY_ROLE, ROLE_META, SITE_EN, SITE_NAME, SITE_TITLE } from '@/utils/constants'
 import { isDemoMode } from '@/utils/demo'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const merchantShopStore = useMerchantShopStore()
 
 const activeMenu = computed(() => route.path)
 const roleMeta = computed(() => ROLE_META[userStore.role] || null)
@@ -76,6 +85,23 @@ const menuItems = computed(() => MENU_BY_ROLE[userStore.role] || [])
 const logoMark = computed(() => SITE_NAME.slice(0, 1))
 const avatarText = computed(() => (userStore.userInfo?.nickname || '未').slice(0, 1))
 const demoMode = computed(() => isDemoMode())
+
+const isMerchant = computed(() => userStore.role === 'MERCHANT')
+
+async function loadShop() {
+  if (!isMerchant.value) {
+    merchantShopStore.reset()
+    return
+  }
+  try {
+    await merchantShopStore.load()
+  } catch (e) {
+    merchantShopStore.reset()
+  }
+}
+
+onMounted(loadShop)
+watch(isMerchant, loadShop)
 
 function handleLogout() {
   userStore.logout()
@@ -311,6 +337,30 @@ function handleLogout() {
   border-radius: 2px;
   background: var(--grad-brand);
   box-shadow: 0 0 8px rgba(255, 138, 0, 0.35);
+}
+.header-shop {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--side-active-bg);
+  border: 1px solid var(--border-color);
+}
+.shop-icon {
+  color: var(--brand-primary);
+  font-size: 16px;
+  flex-shrink: 0;
+}
+.shop-name {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
 }
 .content {
   padding: 0;

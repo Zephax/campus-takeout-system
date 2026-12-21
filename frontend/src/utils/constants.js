@@ -26,7 +26,8 @@ export const MENU_BY_ROLE = {
   MERCHANT: [
     { path: '/merchant/home', title: '商家首页', icon: 'DataLine' },
     { path: '/merchant/products', title: '菜品管理', icon: 'Dish' },
-    { path: '/merchant/orders', title: '订单管理', icon: 'Tickets' }
+    { path: '/merchant/orders', title: '订单管理', icon: 'Tickets' },
+    { path: '/merchant/shop', title: '店铺设置', icon: 'Setting' }
   ],
   ADMIN: [
     { path: '/admin/users', title: '用户管理', icon: 'User' },

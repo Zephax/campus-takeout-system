@@ -90,6 +90,33 @@
 | GET | /api/shops | 店铺列表 |
 | GET | /api/shops/{id} | 店铺详情 |
 
+### 商家店铺（需 MERCHANT 角色）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | /api/merchant/shops | 创建店铺（按店铺类型初始化差异化菜品，初始打烊） |
+| GET | /api/merchant/shop | 查询当前商家的店铺（未创建时 data 为 null） |
+| PUT | /api/merchant/shop | 编辑店铺基本资料（名称 / 简介 / 地址 / 配送费、配送与自取开关） |
+| PUT | /api/merchant/shop/status | 开关营业状态，body `{ "businessStatus": "OPEN" \| "CLOSED" }` |
+| GET | /api/merchant/shop-types | 可用店铺类型列表 |
+
+#### PUT /api/merchant/shop
+
+编辑当前商家自己的店铺基本资料；只能修改本人店铺，身份取自登录态，不接受前端传入身份参数。
+
+请求字段与校验规则：
+
+| 字段 | 类型 | 必填 | 校验规则 |
+|------|------|------|----------|
+| shopName | string | 是 | 最长 100 字符 |
+| description | string | 否 | 最长 500 字符，为空时清空简介 |
+| address | string | 是 | 最长 255 字符 |
+| deliveryFee | number | 否 | 0–20 元，不传时保留原值 |
+| deliveryEnabled | boolean | 否 | 是否支持商家配送，不传时保留原值 |
+| pickupEnabled | boolean | 否 | 是否支持到店自取，不传时保留原值 |
+
+业务规则：`deliveryEnabled` 与 `pickupEnabled` 至少一个为 true，否则 `code=400`（店铺无法履约）。
+
 ### 菜品
 
 | 方法 | 路径 | 说明 |

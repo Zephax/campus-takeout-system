@@ -6,6 +6,7 @@ import com.campus.takeout.common.ResultCode;
 import com.campus.takeout.merchant.dto.CreateShopRequest;
 import com.campus.takeout.merchant.dto.ShopStatusRequest;
 import com.campus.takeout.merchant.dto.ShopTypeOption;
+import com.campus.takeout.merchant.dto.ShopUpdateRequest;
 import com.campus.takeout.merchant.dto.ShopView;
 import com.campus.takeout.merchant.service.MerchantShopService;
 import com.campus.takeout.security.AuthInterceptor;
@@ -65,6 +66,15 @@ public class MerchantShopController {
                                          @Valid @RequestBody ShopStatusRequest request) {
         requireMerchant(userRole);
         return Result.ok(merchantShopService.updateStatus(userId, request.getBusinessStatus()));
+    }
+
+    @Operation(summary = "编辑店铺基本资料（名称/简介/地址/配送费/配送与自取开关）")
+    @PutMapping("/shop")
+    public Result<ShopView> update(@RequestAttribute(AuthInterceptor.ATTR_USER_ID) Long userId,
+                                   @RequestAttribute(AuthInterceptor.ATTR_USER_ROLE) String userRole,
+                                   @Valid @RequestBody ShopUpdateRequest request) {
+        requireMerchant(userRole);
+        return Result.ok(merchantShopService.update(userId, request));
     }
 
     @Operation(summary = "可用店铺类型列表（供前端下拉选择）")

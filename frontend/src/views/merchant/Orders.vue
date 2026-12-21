@@ -18,7 +18,36 @@
     </el-tabs>
 
     <el-card shadow="never" class="tech-card">
-      <el-table v-loading="loading" :data="orders" row-key="id" empty-text="暂无相关订单">
+      <div class="batch-bar">
+        <el-button
+          type="primary"
+          plain
+          :disabled="!selectedRows.length || batchAccepting"
+          :loading="batchAccepting"
+          @click="handleBatchAccept"
+        >
+          批量接单
+        </el-button>
+        <el-button :disabled="!selectedRows.length" @click="handleBatchPrint">
+          <el-icon><Printer /></el-icon>
+          <span>批量打印</span>
+        </el-button>
+        <div class="auto-accept">
+          <span class="auto-accept-label">自动接单</span>
+          <el-switch v-model="autoAccept" :loading="autoAccepting" @change="onAutoAcceptChange" />
+        </div>
+        <span v-if="selectedRows.length" class="selected-hint">已选 {{ selectedRows.length }} 笔</span>
+      </div>
+
+      <el-table
+        ref="tableRef"
+        v-loading="loading"
+        :data="orders"
+        row-key="id"
+        empty-text="暂无相关订单"
+        @selection-change="handleSelectionChange"
+      >
+        <el-table-column type="selection" width="48" align="center" />
         <el-table-column label="订单号 / 下单时间" min-width="180">
           <template #default="{ row }">
             <div class="order-no">{{ row.orderNo }}</div>
@@ -225,6 +254,13 @@ const page = ref(1)
 const pageSize = ref(10)
 const actingId = ref(0)
 
+const tableRef = ref()
+const selectedRows = ref([])
+const batchAccepting = ref(false)
+const autoAccepting = ref(false)
+const AUTO_ACCEPT_KEY = 'takeout.merchantAutoAccept'
+const autoAccept = ref(readAutoAccept())
+
 const activeStatus = ref(
   statusTabs.some((tab) => tab.value === route.query.status) ? String(route.query.status) : ''
 )
@@ -266,6 +302,9 @@ async function loadOrders() {
     total.value = 0
   } finally {
     loading.value = false
+  }
+  if (autoAccept.value && !autoAccepting.value) {
+    await applyAutoAccept()
   }
 }
 
@@ -376,6 +415,147 @@ function openDetail(row) {
   detailVisible.value = true
 }
 
+function readAutoAccept() {
+  try {
+    return localStorage.getItem(AUTO_ACCEPT_KEY) === '1'
+  } catch (error) {
+    return false
+  }
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function handleSelectionChange(rows) {
+  selectedRows.value = rows
+}
+
+async function handleBatchAccept() {
+  const targets = selectedRows.value.filter(
+    (order) => order.orderStatus === 'PENDING_ACCEPT' && !order.acceptTime
+  )
+  if (!targets.length) {
+    ElMessage.warning('请先勾选「待接单」状态的订单')
+    return
+  }
+  try {
+    await ElMessageBox.confirm(`确认批量接单 ${targets.length} 笔订单吗？接单后请尽快开始制作。`, '批量接单', {
+      type: 'warning',
+      confirmButtonText: '批量接单',
+      cancelButtonText: '取消'
+    })
+  } catch (error) {
+    return
+  }
+  batchAccepting.value = true
+  let ok = 0
+  try {
+    for (const order of targets) {
+      try {
+        const updated = await acceptMerchantOrder(order.id)
+        replaceOrder(updated)
+        ok++
+      } catch (error) {
+        // 单笔失败不影响其余订单，错误提示已由接口层给出
+      }
+    }
+    if (ok) {
+      ElMessage.success(`批量接单完成：成功 ${ok} 笔`)
+      tableRef.value?.clearSelection()
+    }
+  } finally {
+    batchAccepting.value = false
+  }
+}
+
+function handleBatchPrint() {
+  const list = selectedRows.value
+  if (!list.length) {
+    ElMessage.warning('请先勾选要打印的订单')
+    return
+  }
+  const printWindow = window.open('', '_blank', 'width=820,height=640')
+  if (!printWindow) {
+    ElMessage.error('打印窗口被浏览器拦截，请允许弹出窗口后重试')
+    return
+  }
+  const tickets = list
+    .map((order) => {
+      const items = (order.items || [])
+        .map(
+          (item) =>
+            `<tr><td>${escapeHtml(item.productName)}</td><td>${item.quantity}</td><td>¥${formatMoney(item.subtotal)}</td></tr>`
+        )
+        .join('')
+      return `<div class="ticket">
+        <div class="ticket-head">${escapeHtml(order.shopName || '')}</div>
+        <div class="ticket-line"><span>订单号</span><span>${escapeHtml(order.orderNo)}</span></div>
+        <div class="ticket-line"><span>下单时间</span><span>${formatDateTime(order.createTime)}</span></div>
+        <div class="ticket-line"><span>配送方式</span><span>${escapeHtml(DELIVERY_TYPE_TEXT[order.deliveryType] || '-')}</span></div>
+        <div class="ticket-line"><span>顾客</span><span>${escapeHtml(order.receiverName || '-')} ${escapeHtml(order.receiverPhone || '')}</span></div>
+        ${order.address ? `<div class="ticket-line"><span>地址</span><span>${escapeHtml(order.address)}</span></div>` : ''}
+        ${order.remark ? `<div class="ticket-line"><span>备注</span><span>${escapeHtml(order.remark)}</span></div>` : ''}
+        <table class="ticket-items"><thead><tr><th>菜品</th><th>数量</th><th>小计</th></tr></thead><tbody>${items}</tbody></table>
+        <div class="ticket-total"><span>实付</span><span>¥${formatMoney(order.payAmount)}</span></div>
+      </div>`
+    })
+    .join('')
+  printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>订单小票</title>
+    <style>
+      body{font-family:'Microsoft YaHei',sans-serif;color:#303133;padding:24px;background:#fff;margin:0;}
+      .ticket{border:1px solid #dcdfe6;border-radius:8px;padding:16px;margin-bottom:16px;page-break-inside:avoid;}
+      .ticket-head{font-size:16px;font-weight:600;margin-bottom:10px;}
+      .ticket-line{display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;color:#606266;}
+      .ticket-items{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px;}
+      .ticket-items th,.ticket-items td{border:1px solid #ebeef5;padding:4px 8px;text-align:left;}
+      .ticket-items th{background:#f5f7fa;}
+      .ticket-total{display:flex;justify-content:space-between;margin-top:8px;font-weight:600;font-size:14px;color:#f56c6c;}
+      @media print{.no-print{display:none;}}
+    </style></head><body>${tickets}<div class="no-print" style="text-align:center;margin-top:16px;"><button onclick="window.print()">打印</button></div></body></html>`)
+  printWindow.document.close()
+  printWindow.focus()
+}
+
+function onAutoAcceptChange(enabled) {
+  try {
+    localStorage.setItem(AUTO_ACCEPT_KEY, enabled ? '1' : '0')
+  } catch (error) {
+    // 存储不可用只影响刷新后保留
+  }
+  if (enabled) {
+    applyAutoAccept()
+  }
+}
+
+async function applyAutoAccept() {
+  if (!autoAccept.value || autoAccepting.value) return
+  const pending = orders.value.filter((order) => order.orderStatus === 'PENDING_ACCEPT' && !order.acceptTime)
+  if (!pending.length) return
+  autoAccepting.value = true
+  let ok = 0
+  try {
+    for (const order of pending) {
+      try {
+        const updated = await acceptMerchantOrder(order.id)
+        replaceOrder(updated)
+        ok++
+      } catch (error) {
+        // 单笔失败继续处理其余订单
+      }
+    }
+    if (ok) {
+      ElMessage.success(`自动接单已接收 ${ok} 笔新订单`)
+    }
+  } finally {
+    autoAccepting.value = false
+  }
+}
+
 onMounted(loadOrders)
 </script>
 
@@ -397,6 +577,32 @@ onMounted(loadOrders)
 }
 .hint {
   margin-bottom: 12px;
+}
+.batch-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  background: #f8fafd;
+  border: 1px solid #ebeef5;
+  border-radius: 10px;
+}
+.auto-accept {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 8px;
+}
+.auto-accept-label {
+  font-size: 13px;
+  color: #606266;
+}
+.selected-hint {
+  margin-left: auto;
+  font-size: 12px;
+  color: #909399;
 }
 .status-tabs {
   margin-bottom: 4px;

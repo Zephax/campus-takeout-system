@@ -15,7 +15,18 @@
 
     <el-tabs v-model="activeTab" class="admin-tabs" @tab-change="handleTabChange">
       <!-- 商家入驻审核 -->
-      <el-tab-pane label="商家入驻审核" name="merchant">
+      <el-tab-pane name="merchant">
+        <template #label>
+          <span class="tab-label">
+            商家入驻审核
+            <el-badge
+              :value="adminPending.merchantPending"
+              :hidden="!adminPending.merchantPending"
+              :max="99"
+              class="tab-count"
+            />
+          </span>
+        </template>
         <el-card shadow="never" class="filter-card">
           <el-input
             v-model="query.keyword"
@@ -184,7 +195,18 @@
       </el-tab-pane>
 
       <!-- 店铺资料修改审核 -->
-      <el-tab-pane label="店铺资料修改审核" name="shopChange">
+      <el-tab-pane name="shopChange">
+        <template #label>
+          <span class="tab-label">
+            店铺资料修改审核
+            <el-badge
+              :value="adminPending.shopChangePending"
+              :hidden="!adminPending.shopChangePending"
+              :max="99"
+              class="tab-count"
+            />
+          </span>
+        </template>
         <el-card shadow="never" class="filter-card">
           <el-input
             v-model="changeQuery.keyword"
@@ -290,7 +312,18 @@
       </el-tab-pane>
 
       <!-- 举报审核 -->
-      <el-tab-pane label="举报审核" name="report">
+      <el-tab-pane name="report">
+        <template #label>
+          <span class="tab-label">
+            举报审核
+            <el-badge
+              :value="adminPending.reportPending"
+              :hidden="!adminPending.reportPending"
+              :max="99"
+              class="tab-count"
+            />
+          </span>
+        </template>
         <el-card shadow="never" class="filter-card">
           <el-input
             v-model="reportQuery.keyword"
@@ -631,7 +664,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   adminControlStatusOf,
@@ -652,10 +686,22 @@ import { REPORT_STATUS, reportStatusOf, reportTypeOf } from '@/api/report'
 import { apiStatus } from '@/api/mock'
 import { isDemoMode } from '@/utils/demo'
 import { formatDateTime } from '@/utils/format'
+import { useAdminPendingStore } from '@/stores/adminPending'
 
-const activeTab = ref('merchant')
+const route = useRoute()
+const adminPending = useAdminPendingStore()
+
+const TAB_NAMES = ['merchant', 'shopChange', 'report']
+
+function normalizeTab(tab) {
+  const value = String(tab || '')
+  return TAB_NAMES.includes(value) ? value : 'merchant'
+}
+
+const activeTab = ref(normalizeTab(route.query.tab))
 
 const merchants = ref([])
+const merchantLoaded = ref(false)
 const loading = ref(true)
 const total = ref(0)
 const page = ref(1)
@@ -719,6 +765,7 @@ async function loadMerchants() {
     total.value = 0
   } finally {
     loading.value = false
+    merchantLoaded.value = true
   }
 }
 
@@ -780,6 +827,7 @@ async function handleAudit(row, auditStatus) {
     const updated = await auditAdminMerchant(row.id, auditStatus, rejectReason)
     replaceMerchant(updated)
     ElMessage.success(approved ? '已通过审核' : '已驳回')
+    adminPending.refresh()
   } catch (error) {
     // 错误提示已由 request.js / mock 层给出
   } finally {
@@ -906,6 +954,9 @@ function resetChangeQuery() {
 }
 
 function handleTabChange(name) {
+  if (name === 'merchant' && !merchantLoaded.value) {
+    loadMerchants()
+  }
   if (name === 'shopChange' && !changeLoaded.value) {
     loadShopChanges()
   }
@@ -915,6 +966,7 @@ function handleTabChange(name) {
 }
 
 function refreshActive() {
+  adminPending.refresh()
   if (activeTab.value === 'merchant') loadMerchants()
   else if (activeTab.value === 'shopChange') loadShopChanges()
   else loadReports()
@@ -1004,6 +1056,7 @@ async function handleAuditChange(auditStatus) {
     ElMessage.success(approved ? '已通过申请，正式店铺资料已更新' : '已驳回申请，正式店铺资料未变更')
     loadShopChanges()
     loadMerchants()
+    adminPending.refresh()
   } catch (error) {
     // 错误提示已由 request.js / mock 层给出
   } finally {
@@ -1075,6 +1128,7 @@ async function handleAuditReport(action) {
     reportDetail.value = updated
     ElMessage.success(dismissed ? '已驳回举报' : '已判定举报成立')
     loadReports()
+    adminPending.refresh()
   } catch (error) {
     // 错误提示已由 request.js / mock 层给出
   } finally {
@@ -1082,7 +1136,18 @@ async function handleAuditReport(action) {
   }
 }
 
-onMounted(loadMerchants)
+onMounted(refreshActive)
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (route.path !== '/admin/merchants') return
+    const next = normalizeTab(tab)
+    if (next === activeTab.value) return
+    activeTab.value = next
+    handleTabChange(next)
+  }
+)
 </script>
 
 <style scoped>
@@ -1110,6 +1175,16 @@ onMounted(loadMerchants)
 }
 .admin-tabs :deep(.el-tabs__item) {
   font-size: 14px;
+}
+.tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tab-count :deep(.el-badge__content) {
+  position: static;
+  transform: none;
+  border: none;
 }
 .filter-card {
   margin-bottom: 16px;

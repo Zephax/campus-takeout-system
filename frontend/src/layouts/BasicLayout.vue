@@ -18,7 +18,15 @@
         <el-menu :default-active="activeMenu" router class="side-menu">
           <el-menu-item v-for="item in menuItems" :key="item.path" :index="item.path">
             <el-icon><component :is="item.icon" /></el-icon>
-            <span>{{ item.title }}</span>
+            <span class="menu-label">
+              <span>{{ item.title }}</span>
+              <el-badge
+                v-if="showMenuBadge(item)"
+                :value="adminPending.total"
+                :max="99"
+                class="menu-count"
+              />
+            </span>
           </el-menu-item>
         </el-menu>
 
@@ -47,7 +55,8 @@
           <span class="accent"></span>
           <span>{{ route.meta.title || SITE_TITLE }}</span>
         </div>
-        <NotificationBell />
+        <AdminPendingBell v-if="isAdmin" />
+        <NotificationBell v-else />
       </el-header>
       <el-main class="content">
         <router-view v-slot="{ Component, route: childRoute }">
@@ -61,23 +70,54 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import { useAdminPendingStore } from '@/stores/adminPending'
 import { MENU_BY_ROLE, ROLE_META, SITE_EN, SITE_NAME, SITE_TITLE } from '@/utils/constants'
 import { isDemoMode } from '@/utils/demo'
 import NotificationBell from '@/components/common/NotificationBell.vue'
+import AdminPendingBell from '@/components/common/AdminPendingBell.vue'
 import logoImg from '@/assets/logo.png'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const adminPending = useAdminPendingStore()
 
 const activeMenu = computed(() => route.path)
 const roleMeta = computed(() => ROLE_META[userStore.role] || null)
 const menuItems = computed(() => MENU_BY_ROLE[userStore.role] || [])
 const avatarText = computed(() => (userStore.userInfo?.nickname || '未').slice(0, 1))
 const demoMode = computed(() => isDemoMode())
+const isAdmin = computed(() => userStore.role === 'ADMIN')
+
+function showMenuBadge(item) {
+  return isAdmin.value && item.path === '/admin/merchants' && adminPending.total > 0
+}
+
+watch(
+  () => userStore.role,
+  (role) => {
+    if (role === 'ADMIN') {
+      adminPending.startPolling()
+    } else {
+      adminPending.reset()
+    }
+  },
+  { immediate: true }
+)
+
+watch(
+  () => route.path,
+  () => {
+    if (isAdmin.value) adminPending.refresh()
+  }
+)
+
+onBeforeUnmount(() => {
+  adminPending.stopPolling()
+})
 
 function handleLogout() {
   userStore.logout()
@@ -213,6 +253,17 @@ function handleLogout() {
   border-radius: 2px;
   background: var(--brand-primary);
   box-shadow: 0 0 8px rgba(249, 115, 22, 0.4);
+}
+.menu-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.menu-count :deep(.el-badge__content) {
+  position: static;
+  transform: none;
+  border: none;
 }
 
 /* —— 底部用户卡片 —— */

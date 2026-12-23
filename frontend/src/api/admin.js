@@ -446,7 +446,28 @@ function mockAuditReport(id, action, note, forceCloseShop) {
   return clone(report)
 }
 
+/* ------------------------------ 待审核任务汇总 ------------------------------ */
+
+function mockPendingSummary() {
+  const store = readStore()
+  const merchantPending = store.merchants.filter((item) => item.auditStatus === 'PENDING').length
+  const shopChangePending = store.changeRequests.filter((item) => item.auditStatus === 'PENDING').length
+  const reportPending = seedReports().filter((item) => item.status === 'PENDING').length
+  return {
+    merchantPending,
+    shopChangePending,
+    reportPending,
+    total: merchantPending + shopChangePending + reportPending
+  }
+}
+
 /* -------------------------------- 对外接口 -------------------------------- */
+
+export const getAdminPendingSummary = () =>
+  withStrict(
+    () => request.get('/admin/pending-summary', { silent: true }),
+    () => mockPendingSummary()
+  )
 
 export const getAdminUsers = (params) =>
   withStrict(

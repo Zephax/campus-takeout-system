@@ -223,6 +223,7 @@
 | GET | /api/admin/shop-change-requests | 店铺资料修改申请分页查询，参数 `keyword`（商家/电话/店铺名）、`auditStatus`（PENDING/APPROVED/REJECTED）、`page`、`size` |
 | GET | /api/admin/shop-change-requests/{id} | 店铺资料修改申请详情（含前后快照、差异项、审核人与时间） |
 | PUT | /api/admin/shop-change-requests/{id}/audit | 资料修改审核，body `{ "auditStatus": "APPROVED" \| "REJECTED", "rejectReason": "..." }` |
+| GET | /api/admin/pending-summary | 待审核任务数量汇总，返回 `{ "merchantPending", "shopChangePending", "reportPending", "total" }`，按商家入驻 / 店铺资料修改 / 店铺举报三类队列实时统计 `PENDING` 数量，用于管理端菜单角标与铃铛红点 |
 | GET | /api/admin/logs | 操作日志分页查询，参数 `action`（USER_STATUS/AUDIT_MERCHANT/SHOP_STATUS/SHOP_CONTROL/AUDIT_SHOP_CHANGE）、`page`、`size`，按 id 倒序 |
 
 商家审核接口规则：
